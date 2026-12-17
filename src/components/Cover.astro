@@ -1,0 +1,112 @@
+---
+const { base } = Astro.props;
+---
+
+<a class="skip" href="#article">
+  Skip to content
+</a>
+<header class="site-nav">
+  <nav class="wrap" aria-label="Sections">
+    <a class="brand" href="#home">
+      <img width="33" height="33" alt="" src={base + 'mark.svg'} />
+      HiLa<span class="venue">ICLR 2027</span>
+    </a>
+    <a href="#explore">Explore</a>
+    <a href="#method">Model</a>
+    <a href="#results">Results</a>
+    <a href="#analysis">Analysis</a>
+    <a href="#code">Code</a>
+    <a href="#citation">Cite</a>
+    <a class="publication" href="https://openreview.net/pdf?id=whosb2J6SI">
+      Paper{' '}
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M5 19 19 5M6 5h13v13" />
+      </svg>
+    </a>
+  </nav>
+  <div id="progress"></div>
+</header>
+
+<section class="cover" aria-labelledby="title">
+  <div class="field" aria-hidden="true">
+    <canvas></canvas>
+    <canvas></canvas>
+    <canvas></canvas>
+  </div>
+  <div class="mast">
+    <div class="wordmark" aria-hidden="true">
+      HiLa
+    </div>
+    <h1 id="title">
+      Hierarchical Latent Factorization for <span class="unbroken">Non-invasive</span> Sequential{' '}
+      <span class="unbroken">Motor Decoding</span>
+    </h1>
+    <p class="question">Decoding finger taps and keystrokes from 500 ms of brain activity.</p>
+    <div id="credits">
+      <p class="authors">
+        <a href="https://sites.google.com/site/kkornysheva/lab-members">
+          Ziwei Yin<sup>1</sup>
+        </a>{' '}
+        <a href="https://wurining.com/">
+          Rining Wu<sup>2</sup>
+        </a>{' '}
+        <a href="https://jiankliu.github.io/">
+          Jian K. Liu<sup>1</sup>
+        </a>
+      </p>
+      <p class="institutions">
+        <span>
+          <sup>1</sup> University of Birmingham
+        </span>{' '}
+        <span>
+          <sup>2</sup> University of Leeds
+        </span>
+      </p>
+      <p class="mobile-venue">ICLR 2027</p>
+    </div>
+    <div class="links">
+      <a class="primary" href="https://openreview.net/pdf?id=whosb2J6SI">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6" />
+        </svg>
+        Paper
+      </a>
+      <a href="https://openreview.net/forum?id=whosb2J6SI">
+        OpenReview
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M5 19 19 5M6 5h13v13" />
+        </svg>
+      </a>
+      <a id="code-link" href="#code">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18" />
+        </svg>
+        Code
+      </a>
+    </div>
+  </div>
+  <div
+    class="factors"
+    role="group"
+    aria-label="Isolate a strand in the illustration. Select again to show all three."
+  >
+    <button aria-pressed="false" class="target-strand">
+      Finger
+    </button>
+    <button aria-pressed="false" class="order-strand">
+      Position
+    </button>
+    <button aria-pressed="false" class="context-strand">
+      Sequence
+    </button>
+  </div>
+  <a class="descend" href="#explore">
+    <span>
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M12 3v18M4 13l8 8 8-8" />
+      </svg>
+    </span>{' '}
+    Explore a press
+  </a>
+  <p class="strand-note" aria-live="polite"></p>
+</section>

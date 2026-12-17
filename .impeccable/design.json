@@ -1,0 +1,525 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T03:07:47.820499Z",
+  "title": "Design System: HiLa",
+  "extensions": {
+    "colorMeta": {
+      "blue": {
+        "role": "primary",
+        "displayName": "Action blue",
+        "canonical": "#2148db",
+        "tonalRamp": [
+          "oklch(15% 0.0567 265.80)",
+          "oklch(26% 0.1088 265.80)",
+          "oklch(38% 0.1791 265.80)",
+          "oklch(49% 0.2267 265.80)",
+          "oklch(61% 0.1927 265.80)",
+          "oklch(72% 0.1406 265.80)",
+          "oklch(84% 0.0839 265.80)",
+          "oklch(95% 0.0227 265.80)"
+        ]
+      },
+      "sky": {
+        "role": "primary",
+        "displayName": "Selection blue",
+        "canonical": "#eaf0ff",
+        "tonalRamp": [
+          "oklch(15% 0.0053 268.43)",
+          "oklch(26% 0.0102 268.43)",
+          "oklch(38% 0.0167 268.43)",
+          "oklch(49% 0.0212 268.43)",
+          "oklch(61% 0.0180 268.43)",
+          "oklch(72% 0.0131 268.43)",
+          "oklch(84% 0.0078 268.43)",
+          "oklch(95% 0.0021 268.43)"
+        ]
+      },
+      "copper": {
+        "role": "secondary",
+        "displayName": "Observed copper",
+        "canonical": "#b44116",
+        "tonalRamp": [
+          "oklch(15% 0.0396 38.58)",
+          "oklch(26% 0.0759 38.58)",
+          "oklch(38% 0.1250 38.58)",
+          "oklch(49% 0.1582 38.58)",
+          "oklch(61% 0.1345 38.58)",
+          "oklch(72% 0.0981 38.58)",
+          "oklch(84% 0.0585 38.58)",
+          "oklch(95% 0.0158 38.58)"
+        ]
+      },
+      "target": {
+        "role": "secondary",
+        "displayName": "Target grey",
+        "canonical": "#6b7588",
+        "tonalRamp": [
+          "oklch(15% 0.0080 263.30)",
+          "oklch(26% 0.0153 263.30)",
+          "oklch(38% 0.0252 263.30)",
+          "oklch(49% 0.0319 263.30)",
+          "oklch(61% 0.0271 263.30)",
+          "oklch(72% 0.0198 263.30)",
+          "oklch(84% 0.0118 263.30)",
+          "oklch(95% 0.0032 263.30)"
+        ]
+      },
+      "shared": {
+        "role": "secondary",
+        "displayName": "Shared rust",
+        "canonical": "#b14a1e",
+        "tonalRamp": [
+          "oklch(15% 0.0364 41.24)",
+          "oklch(26% 0.0698 41.24)",
+          "oklch(38% 0.1149 41.24)",
+          "oklch(49% 0.1455 41.24)",
+          "oklch(61% 0.1237 41.24)",
+          "oklch(72% 0.0902 41.24)",
+          "oklch(84% 0.0538 41.24)",
+          "oklch(95% 0.0145 41.24)"
+        ]
+      },
+      "split": {
+        "role": "secondary",
+        "displayName": "Split blue",
+        "canonical": "#2049d8",
+        "tonalRamp": [
+          "oklch(15% 0.0555 265.48)",
+          "oklch(26% 0.1066 265.48)",
+          "oklch(38% 0.1755 265.48)",
+          "oklch(49% 0.2222 265.48)",
+          "oklch(61% 0.1888 265.48)",
+          "oklch(72% 0.1377 265.48)",
+          "oklch(84% 0.0822 265.48)",
+          "oklch(95% 0.0222 265.48)"
+        ]
+      },
+      "finger": {
+        "role": "tertiary",
+        "displayName": "Finger blue",
+        "canonical": "#224bdc",
+        "tonalRamp": [
+          "oklch(15% 0.0561 265.61)",
+          "oklch(26% 0.1078 265.61)",
+          "oklch(38% 0.1773 265.61)",
+          "oklch(49% 0.2245 265.61)",
+          "oklch(61% 0.1908 265.61)",
+          "oklch(72% 0.1392 265.61)",
+          "oklch(84% 0.0831 265.61)",
+          "oklch(95% 0.0224 265.61)"
+        ]
+      },
+      "sequence": {
+        "role": "tertiary",
+        "displayName": "Sequence orange",
+        "canonical": "#b94510",
+        "tonalRamp": [
+          "oklch(15% 0.0402 40.52)",
+          "oklch(26% 0.0772 40.52)",
+          "oklch(38% 0.1271 40.52)",
+          "oklch(49% 0.1609 40.52)",
+          "oklch(61% 0.1368 40.52)",
+          "oklch(72% 0.0998 40.52)",
+          "oklch(84% 0.0595 40.52)",
+          "oklch(95% 0.0161 40.52)"
+        ]
+      },
+      "position": {
+        "role": "tertiary",
+        "displayName": "Position green",
+        "canonical": "#00795c",
+        "tonalRamp": [
+          "oklch(15% 0.0257 168.73)",
+          "oklch(26% 0.0493 168.73)",
+          "oklch(38% 0.0812 168.73)",
+          "oklch(49% 0.1028 168.73)",
+          "oklch(61% 0.0874 168.73)",
+          "oklch(72% 0.0637 168.73)",
+          "oklch(84% 0.0380 168.73)",
+          "oklch(95% 0.0103 168.73)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Warm paper",
+        "canonical": "#f7f7f4",
+        "tonalRamp": [
+          "oklch(15% 0.0010 106.47)",
+          "oklch(26% 0.0019 106.47)",
+          "oklch(38% 0.0031 106.47)",
+          "oklch(49% 0.0040 106.47)",
+          "oklch(61% 0.0034 106.47)",
+          "oklch(72% 0.0025 106.47)",
+          "oklch(84% 0.0015 106.47)",
+          "oklch(95% 0.0004 106.47)"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "Plot white",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.0000 0.00)",
+          "oklch(26% 0.0000 0.00)",
+          "oklch(38% 0.0000 0.00)",
+          "oklch(49% 0.0000 0.00)",
+          "oklch(61% 0.0000 0.00)",
+          "oklch(72% 0.0000 0.00)",
+          "oklch(84% 0.0000 0.00)",
+          "oklch(95% 0.0000 0.00)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#11141c",
+        "tonalRamp": [
+          "oklch(15% 0.0042 268.74)",
+          "oklch(26% 0.0081 268.74)",
+          "oklch(38% 0.0134 268.74)",
+          "oklch(49% 0.0169 268.74)",
+          "oklch(61% 0.0144 268.74)",
+          "oklch(72% 0.0105 268.74)",
+          "oklch(84% 0.0063 268.74)",
+          "oklch(95% 0.0017 268.74)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#303a4e",
+        "tonalRamp": [
+          "oklch(15% 0.0094 263.90)",
+          "oklch(26% 0.0181 263.90)",
+          "oklch(38% 0.0297 263.90)",
+          "oklch(49% 0.0377 263.90)",
+          "oklch(61% 0.0320 263.90)",
+          "oklch(72% 0.0233 263.90)",
+          "oklch(84% 0.0139 263.90)",
+          "oklch(95% 0.0038 263.90)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "#586377",
+        "tonalRamp": [
+          "oklch(15% 0.0087 262.38)",
+          "oklch(26% 0.0167 262.38)",
+          "oklch(38% 0.0275 262.38)",
+          "oklch(49% 0.0348 262.38)",
+          "oklch(61% 0.0296 262.38)",
+          "oklch(72% 0.0216 262.38)",
+          "oklch(84% 0.0129 262.38)",
+          "oklch(95% 0.0035 262.38)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Divider",
+        "canonical": "#d6dce7",
+        "tonalRamp": [
+          "oklch(15% 0.0041 262.75)",
+          "oklch(26% 0.0079 262.75)",
+          "oklch(38% 0.0130 262.75)",
+          "oklch(49% 0.0164 262.75)",
+          "oklch(61% 0.0139 262.75)",
+          "oklch(72% 0.0102 262.75)",
+          "oklch(84% 0.0061 262.75)",
+          "oklch(95% 0.0016 262.75)"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Row divider",
+        "canonical": "#ecf0f6",
+        "tonalRamp": [
+          "oklch(15% 0.0023 258.34)",
+          "oklch(26% 0.0044 258.34)",
+          "oklch(38% 0.0072 258.34)",
+          "oklch(49% 0.0091 258.34)",
+          "oklch(61% 0.0078 258.34)",
+          "oklch(72% 0.0057 258.34)",
+          "oklch(84% 0.0034 258.34)",
+          "oklch(95% 0.0009 258.34)"
+        ]
+      },
+      "trace": {
+        "role": "neutral",
+        "displayName": "Trace ground",
+        "canonical": "#0a0d16",
+        "tonalRamp": [
+          "oklch(15% 0.0049 269.89)",
+          "oklch(26% 0.0095 269.89)",
+          "oklch(38% 0.0156 269.89)",
+          "oklch(49% 0.0198 269.89)",
+          "oklch(61% 0.0168 269.89)",
+          "oklch(72% 0.0123 269.89)",
+          "oklch(84% 0.0073 269.89)",
+          "oklch(95% 0.0020 269.89)"
+        ]
+      },
+      "typing": {
+        "role": "neutral",
+        "displayName": "Transcript ground",
+        "canonical": "#0e1321",
+        "tonalRamp": [
+          "oklch(15% 0.0074 268.49)",
+          "oklch(26% 0.0143 268.49)",
+          "oklch(38% 0.0235 268.49)",
+          "oklch(49% 0.0297 268.49)",
+          "oklch(61% 0.0252 268.49)",
+          "oklch(72% 0.0184 268.49)",
+          "oklch(84% 0.0110 268.49)",
+          "oklch(95% 0.0030 268.49)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "HiLa wordmark",
+        "purpose": "HiLa wordmark."
+      },
+      "paper-title": {
+        "displayName": "Full paper title",
+        "purpose": "Full paper title."
+      },
+      "headline": {
+        "displayName": "Chapter heading",
+        "purpose": "Chapter heading."
+      },
+      "title": {
+        "displayName": "Subsection heading",
+        "purpose": "Subsection heading."
+      },
+      "figure-title": {
+        "displayName": "Figure toolbar heading",
+        "purpose": "Figure toolbar heading."
+      },
+      "body": {
+        "displayName": "Default reading text",
+        "purpose": "Default reading text."
+      },
+      "lead": {
+        "displayName": "Chapter introduction",
+        "purpose": "Chapter introduction."
+      },
+      "caption": {
+        "displayName": "Caption and source",
+        "purpose": "Caption and source."
+      },
+      "choice": {
+        "displayName": "Segmented choice",
+        "purpose": "Segmented choice."
+      },
+      "label": {
+        "displayName": "Filament control",
+        "purpose": "Filament control."
+      },
+      "code": {
+        "displayName": "Commands and BibTeX",
+        "purpose": "Commands and BibTeX."
+      }
+    },
+    "shadows": [
+      {
+        "name": "strand",
+        "value": "0 2px 14px #11132112",
+        "purpose": "Lift controls over the strands."
+      },
+      {
+        "name": "chapters",
+        "value": "0 14px 24px #11141c12",
+        "purpose": "Separate the mobile menu from the article."
+      },
+      {
+        "name": "paper-mask",
+        "value": "0 0 0 4px var(--paper)",
+        "purpose": "Clear the artwork behind title lines."
+      },
+      {
+        "name": "selected-key",
+        "value": "inset 0 -2px var(--blue)",
+        "purpose": "Underline the selected key."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control",
+        "value": "0.18s",
+        "purpose": "Transition link and button colors."
+      },
+      {
+        "name": "strand",
+        "value": "0.7s cubic-bezier(0.18, 0.7, 0.15, 1)",
+        "purpose": "Shift filament layers."
+      },
+      {
+        "name": "strand-opacity",
+        "value": "0.6s",
+        "purpose": "Isolate the selected layer."
+      },
+      {
+        "name": "diagram",
+        "value": "0.7s cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "purpose": "Move and crop the model diagram."
+      },
+      {
+        "name": "reduced",
+        "value": "none",
+        "purpose": "Turn off transitions and animations under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "chapter-menu",
+        "value": "1000px"
+      },
+      {
+        "name": "model-stack",
+        "value": "850px"
+      },
+      {
+        "name": "signal-stack",
+        "value": "830px"
+      },
+      {
+        "name": "cover-stack",
+        "value": "720px"
+      },
+      {
+        "name": "trace-compact",
+        "value": "680px"
+      },
+      {
+        "name": "distribution-stack",
+        "value": "640px"
+      },
+      {
+        "name": "compact",
+        "value": "580px"
+      },
+      {
+        "name": "unpin-trace",
+        "value": "(max-height: 700px)"
+      },
+      {
+        "name": "unpin-model",
+        "value": "(max-height: 660px)"
+      }
+    ],
+    "focus": {
+      "outline": "3px solid #2865f2",
+      "offset": "3px",
+      "mastWidth": "4px"
+    },
+    "backdropFilter": {
+      "header": "blur(20px)"
+    }
+  },
+  "components": [
+    {
+      "name": "Paper link",
+      "kind": "button",
+      "refersTo": "paper-link",
+      "description": "Open the paper.",
+      "html": "<a class=\"ds-paper-link\" href=\"https://openreview.net/pdf?id=whosb2J6SI\"><svg width=\"17\" height=\"17\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6\"/></svg>Paper</a>",
+      "css": ".ds-paper-link{box-sizing:border-box;cursor:pointer;transition:background-color .18s,color .18s,border-color .18s}.ds-paper-link{display:inline-flex;gap:9px;align-items:center;min-height:44px;text-decoration:none;font:600 14px/1.55 \"DM Sans\",sans-serif;border:1px solid;border-radius:30px;padding:7px 19px;background:var(--ink,#11141c);color:white;border-color:var(--ink,#11141c)}.ds-paper-link:is(:hover,:active){background:#173fad}.ds-paper-link:focus-visible{outline:4px solid #2865f2;outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-paper-link{transition:none}}"
+    },
+    {
+      "name": "Resource link",
+      "kind": "button",
+      "refersTo": "resource-link",
+      "description": "Open a supporting resource.",
+      "html": "<a class=\"ds-resource-link\" href=\"https://openreview.net/forum?id=whosb2J6SI\">OpenReview<svg width=\"17\" height=\"17\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 19 19 5M6 5h13v13\"/></svg></a>",
+      "css": ".ds-resource-link{box-sizing:border-box;cursor:pointer;transition:background-color .18s,color .18s,border-color .18s}.ds-resource-link{display:inline-flex;gap:9px;align-items:center;min-height:44px;text-decoration:none;font:600 14px/1.55 \"DM Sans\",sans-serif;border:1px solid;border-radius:30px;padding:7px 19px;background:var(--paper,#f7f7f4);color:var(--ink,#11141c);border-color:#bfc1c3}.ds-resource-link:is(:hover,:active){color:var(--blue,#2148db);border-color:var(--blue,#2148db)}.ds-resource-link:focus-visible{outline:4px solid #2865f2;outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-resource-link{transition:none}}"
+    },
+    {
+      "name": "Strand control",
+      "kind": "button",
+      "refersTo": "strand",
+      "description": "Isolate one filament layer.",
+      "html": "<button class=\"ds-strand\" aria-pressed=\"false\"><svg width=\"17\" height=\"17\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1 12h22M12 1v22\"/></svg>Finger</button>",
+      "css": ".ds-strand{box-sizing:border-box;cursor:pointer;transition:background-color .18s,color .18s,border-color .18s}.ds-strand{display:inline-flex;align-items:center;gap:9px;background:white;color:var(--ink,#11141c);border:0;padding:7px 11px;font:500 14px/1.25 var(--mono,Plex,monospace);box-shadow:0 2px 14px #11132112;transition:background .25s,color .25s}.ds-strand svg{width:13px;height:13px;stroke-width:2.77}.ds-strand:is(:hover,:active,[aria-pressed=true]){color:white;background:var(--ink,#11141c)}.ds-strand[aria-pressed=true] svg{transform:rotate(45deg)}.ds-strand:focus-visible{outline:3px solid #2865f2;outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-strand{transition:none}}"
+    },
+    {
+      "name": "Chapter index",
+      "kind": "nav",
+      "refersTo": "chapter-link",
+      "description": "Track the current reading position.",
+      "html": "<nav aria-label=\"Article contents\" class=\"ds-index\"><a href=\"#results\" aria-current=\"location\">Supervision</a><a href=\"#benchmarks\">Benchmarks</a><a href=\"#typing\">Keystrokes</a></nav>",
+      "css": ".ds-index a{box-sizing:border-box;cursor:pointer;transition:background-color .18s,color .18s,border-color .18s}.ds-index a{display:flex;align-items:center;gap:12px;color:var(--muted,#586377);text-decoration:none;font:510 14px/1.55 \"DM Sans\",sans-serif;padding:8px 0}.ds-index a::before{content:\"\";width:12px;height:1px;background:#bcc4d0}.ds-index a:is(:hover,:active,[aria-current]){color:var(--blue,#2148db)}.ds-index a[aria-current]{font-weight:660}.ds-index a[aria-current]::before{width:24px;height:2px;background:var(--blue,#2148db)}.ds-index a:focus-visible{outline:3px solid #2865f2;outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-index a{transition:none}}"
+    },
+    {
+      "name": "Single choice",
+      "kind": "button",
+      "refersTo": "choice",
+      "description": "Switch the sequence while retaining the selected finger.",
+      "html": "<div class=\"ds-choice\" role=\"group\" aria-label=\"Sequence\"><button aria-pressed=\"true\">Sequence A</button><button aria-pressed=\"false\">Sequence B</button></div>",
+      "css": ".ds-choice button{box-sizing:border-box;cursor:pointer;transition:background-color .18s,color .18s,border-color .18s}.ds-choice{display:inline-flex;gap:2px;padding:3px;background:#eff2f7;border-radius:8px}.ds-choice button{font:570 14px/1.35 \"DM Sans\",sans-serif;border:0;border-radius:6px;color:var(--text,#303a4e);background:transparent;padding:7px 15px}.ds-choice button:is(:hover,:active){background:#e1e7f4}.ds-choice button[aria-pressed=true]{background:var(--ink,#11141c);color:white}.ds-choice button:focus-visible{position:relative;z-index:2}.ds-choice button:focus-visible{outline:3px solid #2865f2;outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-choice button{transition:none}}"
+    },
+    {
+      "name": "Measurement selector",
+      "kind": "input",
+      "refersTo": "select",
+      "description": "Select an individual for inspection.",
+      "html": "<label class=\"ds-field\">Participant<select><option>P01</option><option>P02</option><option>P03</option></select></label>",
+      "css": ".ds-field select{box-sizing:border-box;cursor:pointer;transition:background-color .18s,color .18s,border-color .18s}.ds-field{display:inline-flex;align-items:center;gap:9px;color:var(--muted,#586377);font:510 14px/1.55 \"DM Sans\",sans-serif}.ds-field select{font:inherit;font-weight:560;color:var(--ink,#11141c);background:white;border:1px solid var(--line,#d6dce7);border-radius:6px;padding:7px 8px}.ds-field select:is(:hover,:active){cursor:pointer}.ds-field select:focus-visible{outline:3px solid #2865f2;outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-field select{transition:none}}"
+    },
+    {
+      "name": "Playback",
+      "kind": "button",
+      "refersTo": "play",
+      "description": "Play a time series.",
+      "html": "<button class=\"ds-play\" aria-label=\"Play\"><svg width=\"17\" height=\"17\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 3v18l14-9Z\"/></svg></button>",
+      "css": ".ds-play{box-sizing:border-box;cursor:pointer;transition:background-color .18s,color .18s,border-color .18s}.ds-play{width:38px;height:38px;border-radius:50%;background:var(--blue,#2148db);border:1px solid var(--blue,#2148db);display:grid;place-items:center;padding:0;color:white}.ds-play:is(:hover,:active){background:#1337ad}.ds-play:focus-visible{outline:3px solid #2865f2;outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-play{transition:none}}"
+    },
+    {
+      "name": "Data action",
+      "kind": "button",
+      "refersTo": "data-action",
+      "description": "Inspect the measurements behind a figure.",
+      "html": "<button class=\"ds-action\"><svg width=\"17\" height=\"17\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 4h18v16H3zM3 9h18M3 14h18M10 9v11\"/></svg>View data</button>",
+      "css": ".ds-action{box-sizing:border-box;cursor:pointer;transition:background-color .18s,color .18s,border-color .18s}.ds-action{border:none;background:none;color:var(--blue,#2148db);font:590 14px/1.55 \"DM Sans\",sans-serif;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0}.ds-action:is(:hover,:active){text-decoration:underline;text-underline-offset:.22em}.ds-action:disabled{color:var(--muted,#586377);cursor:default;text-decoration:none}.ds-action:focus-visible{outline:3px solid #2865f2;outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-action{transition:none}}"
+    },
+    {
+      "name": "Transfer legend",
+      "kind": "custom",
+      "refersTo": "legend",
+      "description": "Identify the training conditions in the transfer plots.",
+      "html": "<div class=\"ds-legend\"><span>Target only</span><span>Shared</span><span>Split</span></div>",
+      "css": ".ds-legend{display:flex;flex-wrap:wrap;gap:6px 18px;font:400 14px/1.55 \"DM Sans\",sans-serif;color:var(--text,#303a4e)}.ds-legend span{display:inline-flex;gap:7px;align-items:center}.ds-legend span::before{content:\"\";width:10px;height:10px;border-radius:50%;background:#6b7588}.ds-legend span:nth-child(2)::before{background:#b14a1e}.ds-legend span:nth-child(3)::before{background:#2049d8}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The annotated trace",
+    "overview": "Fine strands cross the warm paper behind HiLa. Selecting a task isolates one layer of the drawing. The next view turns the same gesture into a comparison, tracing a finger between its two positions on a dark field.\n\nOn the white article page, a reader can follow a mark across a plot to its exact value. Aligning the marks, numbers and labels on the same row keeps the evidence together as the selection changes.",
+    "keyCharacteristics": [
+      "Three independently selectable filament layers on the cover.",
+      "Five equal positions in each sequence, even on narrow screens.",
+      "Wide figures with tabular numerals, local legends and source captions."
+    ],
+    "rules": [
+      {
+        "name": "The local legend rule",
+        "body": "Read color within its figure. Check the legend against the series order each time the comparison changes.",
+        "section": "colors"
+      },
+      {
+        "name": "The aligned value rule",
+        "body": "Use tabular figures for measurements. Keep the label at the left and align the numeric columns at the right.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do keep the five press columns equal when the viewport narrows.",
+      "Do move the distribution plot below its label and statistics at 640px and below.",
+      "Do retain a visible focus outline and keep selection legible when motion is reduced."
+    ],
+    "donts": [
+      "Don't use the cover gradients as quantitative scales.",
+      "Don't apply the data sheet’s 14px corners to inline plots.",
+      "Don't hide a measurement’s unit or its source behind a hover interaction."
+    ]
+  }
+}
