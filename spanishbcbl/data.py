@@ -6,6 +6,8 @@ import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
+
+from HiLa.base.config import as_relative
 from typing import Any
 
 import numpy as np
@@ -126,90 +128,6 @@ class KeypressWindowDataset(Dataset):
         return inputs, targets
 
 
-def sentence_trial_group_split(
-    subject_ids: np.ndarray,
-    trial_ids: np.ndarray,
-    train_ratio: float,
-    seed: int,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Split by trial instance within each session-subject. No key-class balancing."""
-    subject_ids = np.asarray(subject_ids, dtype=np.int64).ravel()
-    trial_ids = np.asarray(trial_ids, dtype=np.int64).ravel()
-    if subject_ids.shape[0] != trial_ids.shape[0]:
-        raise ValueError("subject/trial arrays must have identical length")
-    rng = np.random.default_rng(int(seed))
-    train_keys: set[tuple[int, int]] = set()
-    val_keys: set[tuple[int, int]] = set()
-    for subj in np.unique(subject_ids):
-        mask = subject_ids == int(subj)
-        trials = np.unique(trial_ids[mask])
-        if trials.size == 0:
-            continue
-        perm = rng.permutation(trials)
-        n_train = int(round(float(train_ratio) * float(perm.size)))
-        if perm.size > 1:
-            n_train = min(max(1, n_train), perm.size - 1)
-        else:
-            n_train = perm.size
-        subj_i = int(subj)
-        for tid in perm[:n_train]:
-            train_keys.add((subj_i, int(tid)))
-        for tid in perm[n_train:]:
-            val_keys.add((subj_i, int(tid)))
-
-    train_mask = np.zeros(trial_ids.shape[0], dtype=bool)
-    val_mask = np.zeros(trial_ids.shape[0], dtype=bool)
-    for i in range(trial_ids.shape[0]):
-        key = (int(subject_ids[i]), int(trial_ids[i]))
-        if key in train_keys:
-            train_mask[i] = True
-        elif key in val_keys:
-            val_mask[i] = True
-    overlap = train_mask & val_mask
-    if bool(overlap.any()):
-        raise RuntimeError(f"Train/val leakage: {int(overlap.sum())} windows in both splits")
-    return np.where(train_mask)[0].astype(np.int64), np.where(val_mask)[0].astype(np.int64)
-
-
-def balance_windows_per_key(
-    idx: np.ndarray,
-    finger_ids: np.ndarray,
-    seed: int,
-    *,
-    min_key_count: int = 500,
-) -> np.ndarray:
-    """Equal windows per key after sentence split (undersample only).
-
-    Keys with fewer than ``min_key_count`` windows in this split are dropped so
-    rare letters do not force the whole set down to ~70/key. Eligible keys are
-    then undersampled to the same count (``min`` among eligible).
-    """
-    idx = np.asarray(idx, dtype=np.int64).ravel()
-    if idx.size == 0:
-        return idx
-    finger_ids = np.asarray(finger_ids, dtype=np.int64).ravel()
-    labels = finger_ids[idx]
-    classes = np.sort(np.unique(labels[labels >= 0]))
-    if classes.size == 0:
-        return np.zeros(0, dtype=np.int64)
-    min_key_count = max(int(min_key_count), 1)
-    eligible = [int(c) for c in classes if int(np.sum(labels == c)) >= min_key_count]
-    if not eligible:
-        # Fall back to all present keys if threshold is too high for this split.
-        eligible = [int(c) for c in classes]
-    n_take = min(int(np.sum(labels == c)) for c in eligible)
-    if n_take <= 0:
-        return np.zeros(0, dtype=np.int64)
-    rng = np.random.default_rng(int(seed))
-    chosen: list[np.ndarray] = []
-    for c in eligible:
-        cls_idx = idx[labels == c]
-        pick = rng.choice(cls_idx, size=n_take, replace=False)
-        chosen.append(np.asarray(pick, dtype=np.int64))
-    out = np.concatenate(chosen, axis=0)
-    return out[rng.permutation(out.shape[0])]
-
-
 def normalize_meg_trial_wise(meg: np.ndarray, eps: float = 1e-20) -> np.ndarray:
     """Per-window, per-channel z-score over time (trial_wise / standard).
 
@@ -257,7 +175,7 @@ def load_spanish_cache(npz_path: Path, *, normalize_meg: bool = False) -> Spanis
     if int(subject_id.max()) >= 19 and "recording_subject" not in loaded.files:
         raise RuntimeError(
             f"{npz_path} still has slot-style subject_id (max={int(subject_id.max())}). "
-            "Run: uv run python a_data/SpanishBCBL/scripts/patch_merged_subject_ids.py"
+            "Run: uv run python data/SpanishBCBL/scripts/patch_merged_subject_ids.py"
         )
     if set(np.unique(session_id).tolist()) == {1, 2}:
         session_id = session_id - 1
@@ -347,48 +265,6 @@ def session_slot_to_id_map(maps: dict[str, Any]) -> dict[str, int]:
         return {str(k): int(v) for k, v in raw.items()}
     slots = [str(s) for s in (maps.get("session_slots") or [])]
     return {name: i for i, name in enumerate(slots)}
-
-
-def stratified_key_split(
-    finger_ids: np.ndarray,
-    train_ratio: float,
-    seed: int,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Per-key random 80/20 (etc.) split. Singletons go to train; no trial purity."""
-    finger_ids = np.asarray(finger_ids, dtype=np.int64).ravel()
-    n = int(finger_ids.shape[0])
-    if n == 0:
-        return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
-    rng = np.random.default_rng(int(seed))
-    train_parts: list[np.ndarray] = []
-    val_parts: list[np.ndarray] = []
-    for cls in np.sort(np.unique(finger_ids)):
-        idx = np.flatnonzero(finger_ids == int(cls)).astype(np.int64)
-        if idx.size == 0:
-            continue
-        perm = rng.permutation(idx)
-        if perm.size == 1:
-            train_parts.append(perm)
-            continue
-        n_train = int(round(float(train_ratio) * float(perm.size)))
-        n_train = min(max(1, n_train), perm.size - 1)
-        train_parts.append(perm[:n_train])
-        val_parts.append(perm[n_train:])
-    train_idx = (
-        np.concatenate(train_parts).astype(np.int64, copy=False)
-        if train_parts
-        else np.zeros(0, dtype=np.int64)
-    )
-    val_idx = (
-        np.concatenate(val_parts).astype(np.int64, copy=False)
-        if val_parts
-        else np.zeros(0, dtype=np.int64)
-    )
-    if train_idx.size:
-        train_idx = train_idx[rng.permutation(train_idx.shape[0])]
-    if val_idx.size:
-        val_idx = val_idx[rng.permutation(val_idx.shape[0])]
-    return train_idx, val_idx
 
 
 def brain2qwerty_sentence_split(
@@ -488,72 +364,6 @@ def brain2qwerty_sentence_split(
     return train_idx, val_idx, test_idx
 
 
-def rare_label_group_split(
-    group_ids: np.ndarray,
-    train_ratio: float,
-    seed: int,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Assign rarest label groups wholly to val until ~(1-train_ratio) windows.
-
-    Brain2Qwerty-style: no group leakage (each ``group_ids`` value is train XOR val).
-    Prefer low-frequency groups for validation / held-out prediction.
-    """
-    group_ids = np.asarray(group_ids, dtype=np.int64).ravel()
-    n = int(group_ids.shape[0])
-    if n == 0:
-        return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
-    rng = np.random.default_rng(int(seed))
-    # group_id -> local indices
-    uniq, inv, counts = np.unique(group_ids, return_inverse=True, return_counts=True)
-    order = np.argsort(counts, kind="stable")  # rarest first
-    # Tie-break equal counts with a seeded permutation of the rarest block.
-    # Stable sort already groups equal counts; shuffle within equal-count runs.
-    start = 0
-    while start < order.size:
-        c = int(counts[order[start]])
-        end = start + 1
-        while end < order.size and int(counts[order[end]]) == c:
-            end += 1
-        if end - start > 1:
-            block = order[start:end].copy()
-            order[start:end] = block[rng.permutation(block.shape[0])]
-        start = end
-
-    n_val_target = int(round((1.0 - float(train_ratio)) * float(n)))
-    if n_val_target <= 0:
-        return np.arange(n, dtype=np.int64), np.zeros(0, dtype=np.int64)
-    if n_val_target >= n:
-        # Keep at least one train group when possible.
-        n_val_target = max(0, n - int(counts[order[-1]]))
-
-    val_groups: set[int] = set()
-    n_val = 0
-    for gi in order:
-        gid = int(uniq[gi])
-        c = int(counts[gi])
-        if n_val >= n_val_target:
-            break
-        # Don't move the last remaining train mass into val if this would empty train.
-        if n_val + c >= n and len(val_groups) > 0:
-            break
-        val_groups.add(gid)
-        n_val += c
-
-    val_mask = np.array([int(g) in val_groups for g in group_ids], dtype=bool)
-    train_idx = np.flatnonzero(~val_mask).astype(np.int64)
-    val_idx = np.flatnonzero(val_mask).astype(np.int64)
-    if train_idx.size == 0 or val_idx.size == 0:
-        raise RuntimeError(
-            f"rare_label_group_split produced empty split "
-            f"(train={train_idx.size}, val={val_idx.size}, n={n}, n_groups={uniq.size})"
-        )
-    if train_idx.size:
-        train_idx = train_idx[rng.permutation(train_idx.shape[0])]
-    if val_idx.size:
-        val_idx = val_idx[rng.permutation(val_idx.shape[0])]
-    return train_idx, val_idx
-
-
 def build_spanish_datasets_from_cache(
     config: Any,
     npz_path: Path,
@@ -618,145 +428,57 @@ def build_spanish_datasets_from_cache(
     train_ratio = float(config.data.preprocess.train_ratio)
     # Fixed split seed (independent of training seed) so ablations share the same split.
     split_seed = int(getattr(config.data.preprocess, "split_seed", 0))
-    split_mode = str(getattr(config.data.preprocess, "split_mode", "sentence_trial") or "sentence_trial").lower()
-    test_idx: np.ndarray | None = None
+    split_mode = str(getattr(config.data.preprocess, "split_mode", "b2q_sentence") or "b2q_sentence").lower()
+    if split_mode not in {"b2q_sentence", "brain2qwerty_sentence", "b2q_v1_sentence"}:
+        raise ValueError(
+            f"preprocess.split_mode={split_mode!r} is not supported. Use split_mode: b2q_sentence."
+        )
+    if bool(getattr(config.data.preprocess, "balance_per_key", False)):
+        raise ValueError("preprocess.balance_per_key is not supported. Set balance_per_key: false.")
 
-    if split_mode in {"stratified_key", "key_stratified", "stratify_key"}:
-        train_local, val_local = stratified_key_split(
-            cache.finger_ids[pool],
-            train_ratio=train_ratio,
-            seed=split_seed,
-        )
-        train_idx = pool[train_local]
-        val_idx = pool[val_local]
-        n_keys = int(len(np.unique(cache.finger_ids[pool])))
-        logger.info(
-            "Stratified-key split: train_windows=%d val_windows=%d train_ratio=%.2f "
-            "split_seed=%d n_keys_in_pool=%d (singletons→train; trial leakage allowed)",
-            len(train_idx),
-            len(val_idx),
-            train_ratio,
-            split_seed,
-            n_keys,
-        )
-    elif split_mode in {
-        "b2q_sentence",
-        "brain2qwerty_sentence",
-        "b2q_v1_sentence",
-    }:
-        # Exact Brain2Qwerty V1 splitter (TF-IDF clusters, 0.8/0.1/0.1 by default).
-        # Train / val / test stay separate: val for selection, test for final report only.
-        b2q_val_ratio = float(getattr(config.data.preprocess, "b2q_val_ratio", 0.1) or 0.1)
-        b2q_threshold = float(getattr(config.data.preprocess, "b2q_tfidf_threshold", 0.5) or 0.5)
-        # B2Q default seed is 1; honor split_seed but allow override via b2q_split_seed.
-        b2q_seed = int(getattr(config.data.preprocess, "b2q_split_seed", split_seed))
-        train_local, val_local, test_local = brain2qwerty_sentence_split(
-            cache.sentence[pool],
-            train_ratio=train_ratio,
-            val_ratio=b2q_val_ratio,
-            seed=b2q_seed,
-            threshold=b2q_threshold,
-        )
-        train_idx = pool[train_local]
-        val_idx = pool[val_local]
-        test_idx = pool[test_local]
-        tr_txt = set(str(x) for x in cache.sentence[train_idx].tolist())
-        va_txt = set(str(x) for x in cache.sentence[val_idx].tolist())
-        te_txt = set(str(x) for x in cache.sentence[test_idx].tolist())
-        logger.info(
-            "Brain2Qwerty V1 sentence split: train=%d b2q_val=%d b2q_test=%d "
-            "(val only, test held out) train_ratio=%.2f val_ratio=%.2f "
-            "seed=%d tfidf_thr=%.2f n_sent_train=%d n_sent_val=%d n_sent_test=%d "
-            "overlap_tr_va=%d overlap_tr_te=%d overlap_va_te=%d",
-            int(train_local.size),
-            int(val_local.size),
-            int(test_local.size),
-            train_ratio,
-            b2q_val_ratio,
-            b2q_seed,
-            b2q_threshold,
-            len(tr_txt),
-            len(va_txt),
-            len(te_txt),
-            len(tr_txt & va_txt),
-            len(tr_txt & te_txt),
-            len(va_txt & te_txt),
-        )
-        if tr_txt & va_txt or tr_txt & te_txt or va_txt & te_txt:
-            raise RuntimeError(
-                "Sentence text leakage across splits: "
-                f"tr∩va={len(tr_txt & va_txt)} tr∩te={len(tr_txt & te_txt)} "
-                f"va∩te={len(va_txt & te_txt)}"
-            )
-    elif split_mode in {
-        "rare_sentence",
-        "rare_sequence",
-        "sentence_freq",
-    }:
-        # Whole sentence types (sequence_id) → train XOR val; rarest → val.
-        train_local, val_local = rare_label_group_split(
-            cache.sequence_id[pool],
-            train_ratio=train_ratio,
-            seed=split_seed,
-        )
-        train_idx = pool[train_local]
-        val_idx = pool[val_local]
-        tr_s = set(int(x) for x in cache.sequence_id[train_idx].tolist())
-        va_s = set(int(x) for x in cache.sequence_id[val_idx].tolist())
-        logger.info(
-            "Rare-sentence split: train_windows=%d val_windows=%d train_ratio=%.2f "
-            "split_seed=%d n_sentence_train=%d n_sentence_val=%d overlap=%d "
-            "(rarest sentence types held out for val; no sentence/trial leakage)",
-            len(train_idx),
-            len(val_idx),
-            train_ratio,
-            split_seed,
-            len(tr_s),
-            len(va_s),
-            len(tr_s & va_s),
-        )
-        if tr_s & va_s:
-            raise RuntimeError(f"Sentence leakage across splits: {len(tr_s & va_s)} sequence ids")
-    elif split_mode in {"rare_word", "word_freq"}:
-        # Whole word types → train XOR val; rarest words held out for prediction.
-        train_local, val_local = rare_label_group_split(
-            cache.word_ids[pool],
-            train_ratio=train_ratio,
-            seed=split_seed,
-        )
-        train_idx = pool[train_local]
-        val_idx = pool[val_local]
-        tr_w = set(int(x) for x in cache.word_ids[train_idx].tolist() if int(x) >= 0)
-        va_w = set(int(x) for x in cache.word_ids[val_idx].tolist() if int(x) >= 0)
-        logger.info(
-            "Rare-word split: train_windows=%d val_windows=%d train_ratio=%.2f "
-            "split_seed=%d n_word_train=%d n_word_val=%d overlap=%d "
-            "(rarest word types held out for val; no word-type leakage)",
-            len(train_idx),
-            len(val_idx),
-            train_ratio,
-            split_seed,
-            len(tr_w),
-            len(va_w),
-            len(tr_w & va_w),
-        )
-        if tr_w & va_w:
-            raise RuntimeError(f"Word leakage across splits: {len(tr_w & va_w)} word ids")
-    else:
-        train_local, val_local = sentence_trial_group_split(
-            cache.subject_indices[pool],
-            cache.trial_id_global[pool],
-            train_ratio=train_ratio,
-            seed=split_seed,
-        )
-        train_idx = pool[train_local]
-        val_idx = pool[val_local]
-        logger.info(
-            "Sentence-trial split: train_windows=%d val_windows=%d train_ratio=%.2f split_seed=%d",
-            len(train_idx),
-            len(val_idx),
-            train_ratio,
-            split_seed,
+    # Exact Brain2Qwerty V1 splitter (TF-IDF clusters, 0.8/0.1/0.1 by default).
+    # Train / val / test stay separate: val for selection, test for final report only.
+    b2q_val_ratio = float(getattr(config.data.preprocess, "b2q_val_ratio", 0.1) or 0.1)
+    b2q_threshold = float(getattr(config.data.preprocess, "b2q_tfidf_threshold", 0.5) or 0.5)
+    # B2Q default seed is 1; honor split_seed but allow override via b2q_split_seed.
+    b2q_seed = int(getattr(config.data.preprocess, "b2q_split_seed", split_seed))
+    train_local, val_local, test_local = brain2qwerty_sentence_split(
+        cache.sentence[pool],
+        train_ratio=train_ratio,
+        val_ratio=b2q_val_ratio,
+        seed=b2q_seed,
+        threshold=b2q_threshold,
+    )
+    train_idx = pool[train_local]
+    val_idx = pool[val_local]
+    test_idx = pool[test_local]
+    tr_txt = set(str(x) for x in cache.sentence[train_idx].tolist())
+    va_txt = set(str(x) for x in cache.sentence[val_idx].tolist())
+    te_txt = set(str(x) for x in cache.sentence[test_idx].tolist())
+    logger.info(
+        "Brain2Qwerty V1 sentence split: train=%d b2q_val=%d b2q_test=%d "
+        "(val only, test held out) train_ratio=%.2f val_ratio=%.2f "
+        "seed=%d tfidf_thr=%.2f n_sent_train=%d n_sent_val=%d n_sent_test=%d "
+        "overlap_tr_va=%d overlap_tr_te=%d overlap_va_te=%d",
+        int(train_local.size),
+        int(val_local.size),
+        int(test_local.size),
+        train_ratio,
+        b2q_val_ratio,
+        b2q_seed,
+        b2q_threshold,
+        len(tr_txt),
+        len(va_txt),
+        len(te_txt),
+        len(tr_txt & va_txt),
+        len(tr_txt & te_txt),
+        len(va_txt & te_txt),
+    )
+    if tr_txt & va_txt or tr_txt & te_txt or va_txt & te_txt:
+        raise RuntimeError(
+            "Sentence text leakage across splits: "
+            f"tr∩va={len(tr_txt & va_txt)} tr∩te={len(tr_txt & te_txt)} "
+            f"va∩te={len(va_txt & te_txt)}"
         )
 
     def _trial_keys(idx: np.ndarray) -> set[tuple[int, int]]:
@@ -767,98 +489,22 @@ def build_spanish_datasets_from_cache(
             )
         )
 
-    # Leakage check on trial ids (all modes except stratified_key, which allows it).
-    if split_mode not in {"stratified_key", "key_stratified", "stratify_key"}:
-        train_trials = _trial_keys(train_idx)
-        val_trials = _trial_keys(val_idx)
-        leak = train_trials & val_trials
-        if leak:
-            raise RuntimeError(f"Trial leakage across splits: {len(leak)} trial keys")
-        if test_idx is not None and test_idx.size:
-            test_trials = _trial_keys(test_idx)
-            leak_te = (train_trials & test_trials) | (val_trials & test_trials)
-            if leak_te:
-                raise RuntimeError(f"Trial leakage involving test: {len(leak_te)} trial keys")
-            logger.info(
-                "No trial leakage (%d train trials, %d val trials, %d test trials).",
-                len(train_trials),
-                len(val_trials),
-                len(test_trials),
-            )
-        else:
-            logger.info(
-                "No trial leakage (%d train trials, %d val trials).",
-                len(train_trials),
-                len(val_trials),
-            )
-
-    # Full test indices before the key-balanced draw. Training still uses the balanced sets.
-    test_idx_all = None if test_idx is None else np.asarray(test_idx, dtype=np.int64).copy()
-
-    balance_per_key = bool(getattr(config.data.preprocess, "balance_per_key", True))
-    if balance_per_key:
-        min_key_count = int(getattr(config.data.preprocess, "balance_key_min_count", 500))
-        n_tr0, n_va0 = len(train_idx), len(val_idx)
-        n_te0 = int(test_idx.size) if test_idx is not None else 0
-        train_idx = balance_windows_per_key(
-            train_idx, cache.finger_ids, seed=split_seed + 11, min_key_count=min_key_count
-        )
-        val_idx = balance_windows_per_key(
-            val_idx, cache.finger_ids, seed=split_seed + 23, min_key_count=min_key_count
-        )
-        if test_idx is not None and test_idx.size:
-            test_idx = balance_windows_per_key(
-                test_idx, cache.finger_ids, seed=split_seed + 37, min_key_count=min_key_count
-            )
-        train_trials_b = _trial_keys(train_idx)
-        val_trials_b = _trial_keys(val_idx)
-        if train_trials_b & val_trials_b and split_mode not in {
-            "stratified_key",
-            "key_stratified",
-            "stratify_key",
-        }:
-            raise RuntimeError("Trial leakage after per-key balance")
-        if (
-            test_idx is not None
-            and test_idx.size
-            and split_mode
-            not in {
-                "stratified_key",
-                "key_stratified",
-                "stratify_key",
-            }
-        ):
-            test_trials_b = _trial_keys(test_idx)
-            if (train_trials_b & test_trials_b) | (val_trials_b & test_trials_b):
-                raise RuntimeError("Trial leakage involving test after per-key balance")
-        n_key_tr = len(np.unique(cache.finger_ids[train_idx]))
-        n_per = len(train_idx) // max(n_key_tr, 1)
-        if test_idx is not None:
-            logger.info(
-                "Per-key balance (min_key_count=%d): train %d→%d val %d→%d test %d→%d "
-                "(%d keys × %d windows/key in train)",
-                min_key_count,
-                n_tr0,
-                len(train_idx),
-                n_va0,
-                len(val_idx),
-                n_te0,
-                len(test_idx),
-                n_key_tr,
-                n_per,
-            )
-        else:
-            logger.info(
-                "Per-key balance (min_key_count=%d): train %d→%d val %d→%d "
-                "(%d keys × %d windows/key in train)",
-                min_key_count,
-                n_tr0,
-                len(train_idx),
-                n_va0,
-                len(val_idx),
-                n_key_tr,
-                n_per,
-            )
+    train_trials = _trial_keys(train_idx)
+    val_trials = _trial_keys(val_idx)
+    leak = train_trials & val_trials
+    if leak:
+        raise RuntimeError(f"Trial leakage across splits: {len(leak)} trial keys")
+    test_trials = _trial_keys(test_idx) if test_idx.size else set()
+    leak_te = (train_trials & test_trials) | (val_trials & test_trials)
+    if leak_te:
+        raise RuntimeError(f"Trial leakage involving test: {len(leak_te)} trial keys")
+    logger.info(
+        "No trial leakage (%d train trials, %d val trials, %d test trials).",
+        len(train_trials),
+        len(val_trials),
+        len(test_trials),
+    )
+    test_idx_all = np.asarray(test_idx, dtype=np.int64).copy()
 
     # Contextual word embed row per window (−1 if unavailable).
     ctx_word_index_all = np.full(cache.sentence_id.shape[0], -1, dtype=np.int64)
@@ -869,6 +515,7 @@ def build_spanish_datasets_from_cache(
         emb_path = Path(emb_rel)
         if not emb_path.is_absolute():
             emb_path = Path(getattr(config.paths, "root", ".")) / emb_path
+        emb_path = as_relative(emb_path)
         if emb_path.is_file():
             emb = load_text_embeddings(emb_path)
             ctx_word_index_all = build_contextual_word_index(
@@ -949,12 +596,3 @@ def build_spanish_datasets_from_cache(
     return _subset(train_idx), _subset(val_idx), test_ds, info
 
 
-def inverse_frequency_class_weights(labels: np.ndarray, n_classes: int) -> torch.Tensor:
-    """Inverse-frequency CE weights; zeros for unused classes."""
-    labels = np.asarray(labels, dtype=np.int64).ravel()
-    labels = labels[labels >= 0]
-    counts = np.bincount(labels, minlength=n_classes).astype(np.float64)
-    weights = np.zeros(n_classes, dtype=np.float64)
-    positive = counts > 0
-    weights[positive] = counts[positive].sum() / (positive.sum() * counts[positive])
-    return torch.tensor(weights, dtype=torch.float32)

@@ -1,0 +1,149 @@
+data:
+  seed: 0
+  area: full
+  freq: 50
+  n_meg_channels: 306
+  window_len_steps: 25
+  n_sessions: 2
+  session_ids:
+  - session_1
+  - session_2
+  subject_ids:
+  - S1
+  - S2
+  - S3
+  - S4
+  - S5
+  - S6
+  - S7
+  - S8
+  - S9
+  - S11
+  - S12
+  - S15
+  - S16
+  - S17
+  - S19
+  - S20
+  - S22
+  - S24
+  - S25
+  window:
+    cache_npz: data/SpanishBCBL/processed/brain2qwerty_v1_window.npz
+  preprocess:
+    normalize_meg: false
+    split_mode: b2q_sentence
+    train_ratio: 0.8
+    split_seed: 0
+    b2q_split_seed: 0
+    b2q_val_ratio: 0.1
+    b2q_tfidf_threshold: 0.5
+    balance_per_key: false
+  text_embeddings:
+    npz: data/SpanishBCBL/processed/text_embeddings_pca99_separate.npz
+experiment:
+  description: "BCBL info test; encoder = optuna full_refine trial 28 (lat408 ff0.7\
+    \ sf0.15), 75 ep, LR\xD70.7, extra patience (info4/5 multi-task)."
+  name: t28_ep75_rerun
+model:
+  subject_alignment:
+    enabled: true
+    kind: channel
+    hidden_dims:
+    - 256
+    dropout: 0.75
+    identity_noise: 0.0
+  encoder:
+    gnn:
+      kind: linear_channel
+      out_dim: 160
+    mb_conv:
+      n_frequency: 5
+      latents_per_frequency: 5
+      kernels:
+      - 3
+      - 7
+      - 10
+      - 17
+      - 32
+    first_pool:
+      kernel: 2
+      stride: 2
+    attention:
+      kind: factorized_st
+      d_model: 72
+      layers: 2
+      n_heads: 4
+      ff: 224
+      dropout: 0.4
+      max_time: 64
+      use_time_embed: true
+      embed_init_std: 0.02
+      summary_count: 3
+    vae_mlp:
+      hidden: 2040
+      n_hidden_layers: 0
+      dropout: 0.1
+    latent:
+      total_dim: 408
+      context_dim: 61
+      key_dim: 286
+      order_dim: 61
+  latent_structure: three_branch
+  cond:
+    sequence: 1825
+    order: 952
+    finger: 1507
+  branch_heads:
+    kernel_sizes:
+    - 2
+    - 5
+    - 7
+    dilations:
+    - 1
+    - 2
+    - 4
+    strides:
+    - 2
+    - 2
+    - 2
+    dropout: 0.15
+  n_session_classes: 2
+  n_word_classes: 591
+  word_embed_dim: 482
+  n_sentence_classes: 223
+  n_sequence_classes: 223
+  n_finger_classes: 27
+  n_order_classes: 40
+paths:
+  root: .
+  meg_dir: data/meg
+  output_dir: outputs/3branch_seed0
+  exp_dir: outputs/3branch_seed0
+  checkpoints: spanishbcbl/checkpoints
+  results: outputs/3branch_seed0
+training:
+  batch_size: 256
+  learning_rate: 7.045050461090846e-05
+  weight_decay: 0.002633700848144407
+  num_epochs: 75
+  early_stopping_patience: 12
+  monitor: val_key_acc
+  monitor_mode: max
+  max_windows_per_epoch: 0
+  max_val_windows_per_epoch: 0
+  save_best: true
+  save_last: false
+  loss:
+    sentence: 1.0
+    sentence_mode: ce
+    word: 1.0
+    word_embed: contextual
+    word_mode: mse
+    key: 5.0
+    order: 1.5
+    beta:
+      start_weight: 0.0
+      end_weight: 0.0
+      first_epochs: 0
+      transition_epochs: 50

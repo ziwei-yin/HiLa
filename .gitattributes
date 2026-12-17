@@ -1,1 +1,1 @@
-checkpoints/best_checkpoint.pth filter=lfs diff=lfs merge=lfs -text
+spanishbcbl/checkpoints/best_checkpoint.pth filter=lfs diff=lfs merge=lfs -text

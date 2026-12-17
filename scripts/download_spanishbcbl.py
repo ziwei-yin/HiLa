@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download the public SpanishBCBL MEG set into a_data/SpanishBCBL.
+"""Download the public SpanishBCBL MEG set into data/SpanishBCBL.
 
 Default subject is S1. Files land in the HiLa data folder for this repo.
 
@@ -7,23 +7,29 @@ Dataset: https://huggingface.co/datasets/bcbl190626/SpanishBCBL
 
 Examples
 --------
-  python scripts/download_subject.py --subject S1
-  python scripts/download_subject.py --subject S1 --session 220404
-  python scripts/download_subject.py --subject S1 --logs-only
-  python scripts/download_subject.py --list
-  python scripts/download_subject.py --list-sessions S1
+  python scripts/download_spanishbcbl.py --subject S1
+  python scripts/download_spanishbcbl.py --subject S1 --build-cache
+  python scripts/download_spanishbcbl.py --all --build-cache
+  python scripts/download_spanishbcbl.py --subject S1 --session 220404
+  python scripts/download_spanishbcbl.py --subject S1 --logs-only
+  python scripts/download_spanishbcbl.py --list
+  python scripts/download_spanishbcbl.py --list-sessions S1
+
+--build-cache writes data/SpanishBCBL/processed/brain2qwerty_v1_window.npz
+from the subjects in this run. FIF files stay on disk.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
 REPO_ID = "bcbl190626/SpanishBCBL"
 REPO_TYPE = "dataset"
-# HiLa data root for this repo.
-ROOT = Path(__file__).resolve().parents[1] / "a_data" / "SpanishBCBL"
+# HiLa data root for this repo, relative to the working directory.
+ROOT = Path(os.path.relpath(Path(__file__).resolve().parents[1] / "data" / "SpanishBCBL"))
 
 # Brain2Qwerty-style mapping (folder prefix -> S#). Duplicate / mislabeled
 # folders are omitted (02__2810, 04_3660, 14_9876).
@@ -229,6 +235,20 @@ def main(argv: list[str] | None = None) -> int:
         help="Download only MEG/logs for the given subject(s).",
     )
     parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Use the Brain2Qwerty cohort (all subjects except S13 and S23).",
+    )
+    parser.add_argument(
+        "--build-cache",
+        action="store_true",
+        help=(
+            "After download, build the HiLa window cache at "
+            "data/SpanishBCBL/processed/brain2qwerty_v1_window.npz. "
+            "Needs mne and scipy."
+        ),
+    )
+    parser.add_argument(
         "--local-dir",
         type=Path,
         default=ROOT,
@@ -258,11 +278,22 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{sid}\t{d}\t{sess}")
         return 0
 
-    if not args.subject:
-        args.subject = ["S1"]
+    if args.all and args.subject:
+        parser.error("Use either --all or --subject, not both")
+    if args.all:
+        subjects = list(COHORT_SUBJECTS)
+    elif args.subject:
+        subjects = [_normalize_subject(s) for s in args.subject]
+    else:
+        subjects = ["S1"]
+    local_dir = Path(args.local_dir).expanduser()
+    if local_dir.is_absolute():
+        local_dir = Path(os.path.relpath(local_dir))
 
-    subjects = [_normalize_subject(s) for s in args.subject]
-    local_dir = args.local_dir.resolve()
+    if args.build_cache and args.logs_only:
+        parser.error("--build-cache needs FIF files; do not pass --logs-only")
+    if args.build_cache and args.session is not None:
+        parser.error("--build-cache uses every session for the subject; do not pass --session")
 
     if args.session is not None:
         if len(subjects) != 1:
@@ -273,6 +304,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.logs_only:
         for sid in subjects:
             download_logs(sid, local_dir)
+        return 0
+
+    if args.build_cache:
+        # build_hila_cache downloads each session, then writes the npz.
+        from create_cache_windows import DEFAULT_HILA_OUT, build_hila_cache
+
+        build_hila_cache(subjects, local_dir=local_dir, hila_out=DEFAULT_HILA_OUT)
         return 0
 
     download_subjects(subjects, local_dir)
