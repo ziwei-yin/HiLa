@@ -74,13 +74,18 @@ On a phone, tap the current chapter to see the full index. The arrows step throu
 
 ## Hosting a project site
 
-The source branch is `project-page`. Build with the final repository name as the base path for a GitHub Pages project site. For example, a repository named `HiLa` can use the following build.
+The [Pages workflow](.github/workflows/pages.yml) runs on pushes to `project-page` in `ziwei-yin/HiLa`. It checks the code, runs the tests and publishes only `dist/` to [the project site](https://ziwei-yin.github.io/HiLa/). Copies of the branch in other repositories skip both jobs.
+
+For the first deployment, select **GitHub Actions** under **Settings → Pages → Build and deployment**. If the first run took place before Pages was enabled, re-run the workflow from the Actions tab. If the `github-pages` environment restricts deployment branches, allow `project-page`.
+
+To reproduce the project build locally, use Node.js 24 and run
 
 ```sh
+npm ci
 BASE_PATH=/HiLa/ npm run build
 ```
 
-Publish the contents of `dist/` at that path. For a domain root, use `npm run build` without the environment variable. When running browser tests on a subpath build, pass the same `BASE_PATH` to both `npm run offline` and `npm run test:browser`.
+For a domain root, omit `BASE_PATH`. When testing a subpath locally, pass the same `BASE_PATH` to both `npm run offline` and `npm run test:browser`.
 
 The cover and Code access links both point to [HiLa on GitHub](https://github.com/ziwei-yin/HiLa). The shared address is set in [pages.ts](src/lib/pages.ts).
 
