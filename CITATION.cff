@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use HiLa, please cite the ICLR 2027 paper below."
+type: software
+title: "HiLa"
+version: 0.1.0
+license: MIT
+authors:
+  - family-names: Yin
+    given-names: Ziwei
+  - family-names: Wu
+    given-names: Rining
+  - family-names: Liu
+    given-names: Jian K.
+preferred-citation:
+  type: conference-paper
+  title: "Hierarchical Latent Factorization for Non-invasive Sequential Motor Decoding"
+  authors:
+    - family-names: Yin
+      given-names: Ziwei
+    - family-names: Wu
+      given-names: Rining
+    - family-names: Liu
+      given-names: Jian K.
+  conference:
+    name: International Conference on Learning Representations
+  year: 2027
+  url: "https://openreview.net/forum?id=whosb2J6SI"
