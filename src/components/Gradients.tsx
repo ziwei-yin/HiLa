@@ -1,39 +1,40 @@
-import { useEffect, useRef, useState } from 'react';
-import { Caption, Chapter, Choice, DataSheet, useWidth } from './UI';
-import { ids, heads, ink, mean, sd, person, clamp, signed, quantile } from '../lib/metrics';
-import { Head, nearest } from './Helmet';
-import { IndexControl } from './Distribution';
+import { ChartFigure, Term, labelProps } from './ChartHelp';
+import { useChartColors } from '../lib/useChartColors';
+import { useTranslation } from '../lib/language';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Chapter, Choice, DataSheet, useWidth } from './UI';
+import { ids, heads, ink, mean, sd, person, signed, quantile, indexLabel } from '../lib/metrics';
+import { Head, channelSlider, nearest } from './Helmet';
+import { ParticipantWheel } from './ParticipantWheel';
 import gradients from '../data/gradient.json';
 import experiment from '../data/sensors.json';
 
 const { positions, sensors, maps } = gradients;
+// Keep keyboard navigation in the same order as the ablation map, including
+// MRT27, which has no corresponding value in the published gradients.
+const channels = experiment.channels.map(([name]) => String(name));
 const tasks = ['Total', ...heads];
-const pairs = ['Finger / position', 'Sequence / position', 'Finger / sequence'];
-const coeff = ['Pearson r', 'Cosine similarity'];
-const seed = (i: number) => 'Seed ' + i;
-const title = (i: number) => 'Map ' + String(i + 1).padStart(2, '0');
-const read = (v: number | null) => (v == null ? 'Unavailable' : '≈ ' + signed(v));
-const palette = [
-  [5, 48, 97],
-  [33, 102, 172],
-  [67, 147, 195],
-  [146, 197, 222],
-  [209, 229, 240],
-  [247, 247, 247],
-  [253, 219, 199],
-  [244, 165, 130],
-  [214, 96, 77],
-  [178, 24, 43],
-  [103, 0, 31],
+const pairedTasks = [
+  ['Finger', 'Position'],
+  ['Sequence', 'Position'],
+  ['Finger', 'Sequence'],
 ];
-const color = (v: number) => {
-  const k = clamp((v + 6) / 12, 0, 1) * 10;
-  const a = Math.min(9, Math.floor(k)),
-    t = k - a;
-  return palette[a].map((n, i) => Math.round(n + (palette[a + 1][i] - n) * t));
-};
-const rgb = (v: number) => 'rgb(' + color(v).join(',') + ')';
-const scale = Array.from({ length: 256 }, (_, i) => color((((i + 0.5) / 256) * 2 - 1) * 6));
+const pairs = pairedTasks.map(([a, b]) => a + ' / ' + b.toLowerCase());
+const coeff = ['Pearson r', 'Cosine similarity'];
+
+function TaskPair({ index, svg = false }: { index: number; svg?: boolean }) {
+  const { tr, zh } = useTranslation();
+  const [a, b] = pairedTasks[index];
+  const Label = svg ? 'tspan' : 'span';
+  return (
+    <>
+      <Label {...labelProps(a, zh)}>{tr(a)}</Label> /{' '}
+      <Label {...labelProps(b, zh)}>{tr(b.toLowerCase())}</Label>
+    </>
+  );
+}
+
+const read = (v: number | null) => (v == null ? 'Unavailable' : '≈ ' + signed(v));
 type FieldData = { side: number; fields: string[] };
 
 // Decode the regularly sampled scalar data on demand. Modern browsers support
@@ -49,33 +50,54 @@ async function decode(data: FieldData, map: number) {
     }),
   );
 }
-function Field({ values }: { values: Uint8Array }) {
+function Field({ values, color }: { values: Uint8Array; color: ReturnType<typeof useChartColors> }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const previous = useRef<HTMLCanvasElement>(null);
+  const painted = useRef(false);
   const size = Math.sqrt(values.length);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const ctx = ref.current!.getContext('2d')!;
+    const overlay = previous.current!;
+    // Keep the frame that is actually visible when the wheel moves again mid-fade.
+    const fade = overlay.getAnimations()[0];
+    if (painted.current && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      const snapshot = overlay.getContext('2d')!;
+      snapshot.globalAlpha = fade?.effect?.getComputedTiming().progress ?? 1;
+      if (snapshot.globalAlpha === 1) snapshot.clearRect(0, 0, size, size);
+      snapshot.drawImage(ctx.canvas, 0, 0);
+      overlay.animate({ opacity: [1, 0] }, { duration: 330, easing: 'cubic-bezier(.22,.65,.3,1)' });
+    }
+    fade?.cancel();
     const img = ctx.createImageData(size, size);
     for (let i = 0; i < values.length; i++) {
       const bin = values[i];
       if (!bin) continue;
-      img.data.set(scale[bin], 4 * i);
+      img.data.set(color((bin + 0.5) / 256).channels, 4 * i);
       img.data[i * 4 + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
-  }, [values, size]);
-  return <canvas className="scalar-field" aria-hidden ref={ref} width={size} height={size} />;
+    painted.current = true;
+  }, [values, size, color]);
+  return (
+    <div className="scalar-field" aria-hidden>
+      <canvas ref={ref} width={size} height={size} />
+      <canvas ref={previous} width={size} height={size} />
+    </div>
+  );
 }
 type Sensitivity = { channel: string; locate: (channel: string) => void };
 function MapPanels({ channel, locate }: Sensitivity) {
+  const { tr, zh } = useTranslation();
+  const color = useChartColors('signed');
   const [map, select] = useState(2),
     [dots, show] = useState(0),
     [near, ready] = useState(false);
-  const [cached, draw] = useState<{ id: number; values: Uint8Array[] } | null>(null);
+  const [field, draw] = useState<Uint8Array[] | null>(null);
   const [fallback, unsupported] = useState(false);
   const fig = useRef<HTMLElement>(null);
   const index = sensors.indexOf(channel);
+  const slider = channelSlider(channels.indexOf(channel), channels.length, (i) => locate(channels[i]));
   const layers = maps[map];
-  const field = !dots && cached?.id === map ? cached.values : null;
   useEffect(() => {
     if (typeof DecompressionStream === 'undefined') {
       unsupported(true);
@@ -95,195 +117,194 @@ function MapPanels({ channel, locate }: Sensitivity) {
     return () => obs.disconnect();
   }, []);
   useEffect(() => {
-    if (!near || dots) return;
+    if (!near || dots || fallback) return;
+    // Leave all four current canvases in place until the next set has decoded.
     let valid = true;
     import('../data/fields.json')
       .then((mod) => decode(mod.default, map))
       .then((values) => {
-        if (valid) draw({ id: map, values });
+        if (valid) draw(values);
       })
       .catch(() => {
-        if (valid) unsupported(true);
+        if (valid) {
+          draw(null);
+          unsupported(true);
+        }
       });
     return () => {
       valid = false;
     };
-  }, [map, near, dots]);
+  }, [map, near, dots, fallback]);
   function pick(el: SVGSVGElement, cx: number, cy: number) {
     const i = nearest(el, cx, cy, positions, 0.12);
     if (i >= 0) locate(sensors[i]);
   }
   const limit = layers.flat().filter((x) => x === null).length;
   return (
-    <figure ref={fig}>
+    <ChartFigure ref={fig}>
       <div className="tools">
-        <IndexControl label="Participant" count={14} index={map} change={select} format={title} />
+        <ParticipantWheel count={maps.length} index={map} change={select} />
         {!fallback && (
-          <Choice label="Display gradients" options={['Field', 'Sensors']} index={dots} set={show} />
+          <Choice
+            label="Display gradients"
+            options={['Field', 'Sensors']}
+            index={dots}
+            set={(mode) => {
+              if (mode) draw(null);
+              show(mode);
+            }}
+          />
         )}
         <DataSheet
-          title={title(map) + ' · Approximate z scores'}
+          title={tr('Participant') + ' ' + indexLabel(map) + ' ' + tr('Approximate z scores')}
           headers={['Channel', ...tasks]}
           rows={sensors.map((s, i) => [s, ...layers.map((row) => read(row[i]))])}
-          source="Supplement · Sensor-level task-loss gradient maps, registered to the 272 displayed channels"
+          source="Supplement. Sensor-level task-loss gradient maps, registered to the 272 displayed channels"
         >
-          Estimates are read from the plotted colour field at each sensor position. A missing value
-          indicates that the colour could not be matched reliably.
+          {tr(
+            'Estimates are read from the plotted colour field at each sensor position. A missing value indicates that the colour could not be matched reliably.',
+          )}
         </DataSheet>
       </div>
       <div className="maps">
         {layers.map((values, i) => (
           <div key={i}>
-            <b>{tasks[i]}</b>
-            <div className="head-map">
-              {field && <Field values={field[i]} />}
+            <b>
+              <Term name={tasks[i]} />
+            </b>
+            <div className="head-map" data-plot="map">
+              {field && <Field values={field[i]} color={color} />}
               <svg
                 className="helmet scrub"
                 viewBox="-120 -121 240 234"
-                role="img"
-                aria-label={tasks[i] + ' loss sensitivity at 272 MEG sensors.'}
+                {...slider}
+                aria-valuetext={channel + (zh ? '，' : ', ') + (index < 0 ? tr('Omitted') : tr(read(values[index])))}
+                aria-label={
+                  zh
+                    ? `${tr(tasks[i])}${i ? '识别损失' : ''}对 272 个脑磁图传感器信号变化的敏感度`
+                    : `${tasks[i]} loss sensitivity at 272 MEG sensors.`
+                }
                 onPointerMove={(e) => {
                   if (e.pointerType === 'mouse') pick(e.currentTarget, e.clientX, e.clientY);
                 }}
                 onClick={(e) => pick(e.currentTarget, e.clientX, e.clientY)}
               >
                 <Head />
-                {positions.map(([x, y], j) => {
-                  const v = values[j];
-                  return v == null ? (
-                    <path
-                      key={j}
-                      d={'M' + (100 * x - 2) + ' ' + (100 * y - 2) + 'l4 4m0-4-4 4'}
-                      stroke="#47566b"
-                      strokeWidth="1.3"
-                    />
-                  ) : (
-                    <circle
-                      key={j}
-                      cx={x * 100}
-                      cy={y * 100}
-                      r={field ? 0.91 : 3.48}
-                      fill={field ? '#283653' : rgb(v)}
-                      opacity={field ? 0.64 : 1}
-                      stroke={field ? 'none' : '#445170'}
-                      strokeWidth=".45"
-                    />
-                  );
-                })}
-                {index !== -1 && (
-                  <g
-                    transform={
-                      'translate(' + positions[index][0] * 100 + ' ' + positions[index][1] * 100 + ')'
-                    }
-                  >
-                    <circle r="6.3" fill="none" stroke="white" strokeWidth="4" />
-                    <circle r="6.3" fill="none" stroke="#111723" strokeWidth="2" />
-                  </g>
-                )}
+                <g className="map-sensors">
+                  {positions.map(([x, y], j) => {
+                    const v = values[j];
+                    return v == null ? (
+                      <path
+                        key={j}
+                        data-channel={sensors[j]}
+                        d={'M' + (100 * x - 2) + ' ' + (100 * y - 2) + 'l4 4m0-4-4 4'}
+                        stroke="#47566b"
+                        strokeWidth="1.3"
+                      />
+                    ) : (
+                      <circle
+                        key={j}
+                        data-channel={sensors[j]}
+                        cx={x * 100}
+                        cy={y * 100}
+                        r={field ? 0.91 : 3.48}
+                        fill={field ? '#283653' : color((v + 6) / 12).style.background}
+                        opacity={field ? 0.64 : 1}
+                        stroke={field ? 'none' : '#445170'}
+                        strokeWidth=".45"
+                      />
+                    );
+                  })}
+                  {index !== -1 && (
+                    <g
+                      className="point-cursor"
+                      pointerEvents="none"
+                      transform={
+                        'translate(' + positions[index][0] * 100 + ' ' + positions[index][1] * 100 + ')'
+                      }
+                    >
+                      <circle r="6.3" fill="none" stroke="white" strokeWidth="4" />
+                      <circle r="6.3" fill="none" stroke="#111723" strokeWidth="2" />
+                    </g>
+                  )}
+                </g>
               </svg>
             </div>
-            <span>{index < 0 ? 'Omitted' : read(values[index])}</span>
+            <span>{index < 0 ? tr('Omitted') : tr(read(values[index]))}</span>
           </div>
         ))}
       </div>
       <div className="map-scale">
         <span>−6</span>
-        <div
-          style={{
-            background:
-              'linear-gradient(to right,' + palette.map((_, i) => rgb(-6 + i * 1.2)).join(',') + ')',
-          }}
-        ></div>
+        <div style={{ background: 'var(--chart-signed)' }} />
         <span>+6 z</span>
       </div>
-      <div className="inspection">
-        <IndexControl
-          label="Channel"
-          count={sensors.length + (index < 0 ? 1 : 0)}
-          index={index < 0 ? sensors.length : index}
-          format={(i) => sensors[i] ?? channel}
-          change={(i) => {
-            if (sensors[i]) locate(sensors[i]);
-          }}
-        />
+      <div className="inspection gradient-inspection">
+        <span>
+          {tr('Channel')} <b className="channel-id">{channel}</b>
+        </span>
         <div>
-          {index < 0 ? (
-            'MRT27 is omitted from the published gradient maps.'
-          ) : (
-            <>Digitized values · {limit} of 1,088 unavailable (×)</>
-          )}
+          <span aria-hidden={index >= 0}>{tr('MRT27 is omitted from the published gradient maps.')}</span>
+          <span aria-hidden={index < 0}>
+            {zh
+              ? `从图中估算的 1,088 个数值中有 ${limit} 个缺失（×）`
+              : `${limit} of 1,088 estimates missing (×)`}
+          </span>
         </div>
         <a className="text-link" href="#sensors">
-          Locate on helmet
+          {tr('Locate on helmet')}
         </a>
       </div>
-      <Caption source="Figure 6a and supplement.">
-        Move over a sensor to inspect the same channel across all four losses. Mean absolute input gradients
-        were standardized across sensors for each seed, then averaged. Approximate z scores come from the
-        supplement’s colour scale (−6 to +6) at 272 registered points per map. The field includes the
-        paper’s spatial interpolation. Values describe sensitivity at the sensors and cannot localize
-        cortical sources.
-      </Caption>
-    </figure>
+      <figcaption>
+        {zh
+          ? '选择一个传感器，可比较四张图中同一通道的结果。颜色表示标准化后的相对敏感度，读数为近似值。'
+          : 'Select a sensor to compare the same channel across all four maps. Colour indicates standardised relative sensitivity. Values are approximate.'}
+      </figcaption>
+    </ChartFigure>
   );
 }
-function PairPlot({
-  metric,
-  point,
-  select,
-  data,
-}: {
-  metric: number;
-  point: number;
-  select: (n: number) => void;
-  data: number[][][];
-}) {
+function PairPlot({ metric, point, data }: { metric: number; point: number; data: number[][][] }) {
+  const { tr, zh } = useTranslation();
   const [ref, w, plotSize] = useWidth(420);
   const rows = data.map((pair) => pair[metric]);
   const x = (v: number) => 14 + ((w - 28) * (v - 0.3)) / 0.7;
-  const lanes = [0, 8, -8, 16, -16, 5, -5, 12, -12, 2, -2, 10, -10, 0];
+  const lanes = [0, 6, -6, 12, -12, 4, -4, 9, -9, 2, -2, 8, -8, 0];
+  const pitch = 69;
+  const cyFor = (row: number) => row * pitch + 43;
   const ticks = w > 380 ? [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] : [0.3, 0.5, 0.7, 0.9, 1];
-  function pick(el: SVGElement, cx: number, cy: number) {
-    const r = el.getBoundingClientRect();
-    const row = clamp(Math.floor((cy - r.top) / 89), 0, 2);
-    const ds = rows[row].map((v, i) =>
-      Math.hypot(x(v) - cx + r.left, row * 89 + 56 + lanes[i] - cy + r.top),
-    );
-    if (Math.min(...ds) < 19) select(ds.indexOf(Math.min(...ds)));
-  }
   return (
     <div className="plot" ref={ref}>
       <div className="pair">
-        <b style={{ color: ink[2 - metric] }}>{coeff[metric]}</b>
-        <span>Mean ± SD</span>
+        <b style={{ color: ink[2 - metric] }}>
+          <Term name={coeff[metric]} />
+        </b>
+        <span>
+          <Term name="SD">{tr('Mean ± SD')}</Term>
+        </span>
       </div>
       <svg
-        className="scrub"
-        {...plotSize(291)}
+        data-plot="intervals"
+        {...plotSize(3 * pitch + 24)}
         role="img"
-        aria-label={coeff[metric] + ' for three pairs of losses.'}
-        onPointerMove={(e) => {
-          if (e.pointerType === 'mouse') pick(e.currentTarget, e.clientX, e.clientY);
-        }}
-        onClick={(e) => pick(e.currentTarget, e.clientX, e.clientY)}
+        aria-label={zh ? '三组任务梯度之间的' + tr(coeff[metric]) : coeff[metric] + ' for three pairs of task gradients.'}
       >
         {ticks.map((t) => (
-          <text key={t} x={x(t)} y={285} textAnchor="middle">
+          <text key={t} x={x(t)} y={3 * pitch + 18} textAnchor="middle">
             {t.toFixed(1)}
           </text>
         ))}
         {rows.map((r, j) => (
-          <g key={j} transform={'translate(0 ' + (j * 89 + 56) + ')'}>
-            <text y={-35} x={1} fontWeight={580} fill="var(--text)">
-              {pairs[j]}
+          <g key={j} transform={'translate(0 ' + cyFor(j) + ')'}>
+            <text y={-26} x={1} fontWeight={580} fill="var(--text)">
+              <TaskPair index={j} svg />
             </text>
-            <text y={-35} x={w - 1} textAnchor="end">
+            <text y={-26} x={w - 1} textAnchor="end">
               {mean(r).toFixed(3)} ± {sd(r).toFixed(3)}
             </text>
             {ticks.map((t) => (
-              <line key={t} x1={x(t)} x2={x(t)} y1={-21} y2={22} stroke="#e1e6ef" />
+              <line key={t} x1={x(t)} x2={x(t)} y1={-18} y2={18} stroke="var(--rule, #e1e6ef)" />
             ))}
-            <g stroke={ink[2 - metric]} fill={ink[2 - metric]}>
+            <g className="plot-interval" stroke={ink[2 - metric]} fill={ink[2 - metric]}>
               <line x1={x(Math.min(...r))} x2={x(Math.max(...r))} />
               <rect
                 x={x(quantile(r, 0.25))}
@@ -294,9 +315,10 @@ function PairPlot({
               />
               <line x1={x(quantile(r, 0.5))} x2={x(quantile(r, 0.5))} y1={-11} y2={11} strokeWidth={2} />
               {r.map((v, i) => (
-                <circle key={i} cx={x(v)} cy={lanes[i]} r="3.8" stroke="white" fillOpacity=".72" />
+                <circle key={i} cx={x(v)} cy={lanes[i]} r="3.3" stroke="white" fillOpacity=".72" />
               ))}
               <circle
+                className="point-cursor"
                 cx={x(r[point])}
                 cy={lanes[point]}
                 r="5.3"
@@ -313,82 +335,107 @@ function PairPlot({
 }
 
 function Similarity() {
-  const [mode, choose] = useState(0),
-    [point, select] = useState(0);
-  const data = mode ? experiment.bySeed : experiment.similarity;
-  const format = mode ? seed : person;
-  const n = mode ? 4 : 14;
+  const { tr, zh } = useTranslation();
+  const [point, select] = useState(0);
+  const data = experiment.similarity;
+  const seedSummary = experiment.bySeed.map((pair) =>
+    pair.map((r) => mean(r).toFixed(3) + ' ± ' + sd(r).toFixed(3)),
+  );
   return (
     <>
-      <h3>Which tasks use similar sensor patterns?</h3>
+      <h3 id="similarity">{tr('Similarity across tasks')}</h3>
       <p>
-        Finger and position losses show the closest match. Across 14 participants their mean Pearson
-        correlation is <strong>0.861</strong>. The average falls to <strong>0.632</strong> for finger and
-        sequence.
+        {zh
+          ? '我们先对每位参与者的三个任务梯度分布进行两两比较，再对 14 位参与者的结果取平均。手指与位置的平均皮尔逊相关系数最高（0.861），其次为手指与序列（0.632）和位置与序列（0.592）。按余弦相似度排序，结果一致。'
+          : 'We compared the three pairs of task gradients for each participant, then averaged the results across all 14 participants. Mean Pearson correlation was highest for finger and position (0.861), followed by finger and sequence (0.632) and position and sequence (0.592). Cosine similarity yielded the same ordering.'}
       </p>
-      <figure>
+      <ChartFigure>
         <div className="tools">
-          <Choice
-            label="Similarity estimates"
-            options={['14 participants', '4 seeds']}
-            index={mode}
-            set={(i) => {
-              choose(i);
-              select(0);
-            }}
-          />
+          <b>{tr('14 participants')}</b>
           <DataSheet
             title="Task gradient similarity"
             headers={['Unit', 'Task pair', ...coeff]}
-            rows={[experiment.similarity, experiment.bySeed].flatMap((a, t) =>
-              ids(a[0][0].length).flatMap((i) =>
-                a.map((pair, j) => [(t ? seed : person)(i), pairs[j], ...pair.map((r) => r[i].toFixed(7))]),
+            rows={[
+              ...ids(14).flatMap((i) =>
+                data.map((pair, j) => [person(i), pairs[j], ...pair.map((r) => r[i].toFixed(7))]),
               ),
-            )}
-            source="Figure 6b · Tabulated gradient similarity coefficients"
+              ...seedSummary.map((stats, j) => ['Mean ± SD across seeds', pairs[j], ...stats]),
+            ]}
+            source="Gradient similarity coefficients"
           >
-            The reported coefficients use the original gradient vectors. These values are independent of the
-            colour estimates above.
+            {tr(
+              'The reported coefficients use the original gradient vectors. These values are independent of the colour estimates above.',
+            )}
           </DataSheet>
         </div>
         <div className="two-plots">
           {coeff.map((v, i) => (
-            <PairPlot key={v} metric={i} point={point} select={select} data={data} />
+            <PairPlot key={v} metric={i} point={point} data={data} />
           ))}
         </div>
-        <div className="inspection">
-          <IndexControl count={n} label="Inspect" format={format} index={point} change={select} />
+        <div className="inspection similarity-inspection">
+          <ParticipantWheel count={14} index={point} change={select} />
           <div className="similarity-values">
             {pairs.map((pair, i) => (
               <span key={pair}>
-                {pair}
+                <TaskPair index={i} />
                 <b>
-                  {data[i][0][point].toFixed(4)} · {data[i][1][point].toFixed(4)}
+                  {data[i][0][point].toFixed(4)} / {data[i][1][point].toFixed(4)}
                 </b>
               </span>
             ))}
           </div>
         </div>
-        <Caption source="Figure 6b.">
-          Both panels use the original tabulated coefficients. The readout lists Pearson r followed by
-          cosine similarity. Each box spans the interquartile range. The line marks the median and whiskers
-          show the full range. The two views summarize participants and training seeds separately.
-        </Caption>
-      </figure>
+        <details>
+          <summary>{tr('Mean ± SD across four random seeds')}</summary>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>{tr('Task pair')}</th>
+                  {coeff.map((label) => (
+                    <th key={label}>{tr(label)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {seedSummary.map((stats, j) => (
+                  <tr key={pairs[j]}>
+                    <th>
+                      <TaskPair index={j} />
+                    </th>
+                    {stats.map((value, i) => (
+                      <td key={i}>{tr(value)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <figcaption>
+          {zh
+            ? '每个点代表一位参与者。下方依次列出所选参与者的皮尔逊相关系数和余弦相似度。'
+            : 'Each point represents one participant. The values below show the selected participant’s Pearson correlation followed by cosine similarity.'}
+        </figcaption>
+      </ChartFigure>
+      <p className="reading">
+        {zh
+          ? '手指识别和位置识别对相似的信号变化敏感，这可能解释了位置监督为何有助于提高手指识别准确率。划分分支主要改变了特征的组织方式。每个分支最易解码的都是它所负责的标签，同时也保留了其他任务的部分信息。'
+          : 'Finger and position decoding were sensitive to similar changes in the MEG signal. This overlap may help explain why supervision on tap position improved finger identification. Splitting the representation mainly changed how the model organised its features. Each branch encoded its own label most clearly while retaining some information about the other tasks.'}
+      </p>
     </>
   );
 }
 export function Gradients(props: Sensitivity) {
+  const { tr } = useTranslation();
   return (
     <Chapter
       id="gradients"
-      title="How sensitive is each task to the input?"
-      intro={
-        <>
-          The regional test perturbs entire groups of channels. A complementary measure asks how much each
-          loss would change in response to a small change in the recorded signal.
-        </>
-      }
+      title="Task gradients"
+      intro={tr(
+        'Finger and position decoding both depend on the left central region, but they may rely on different channels within it. We computed the gradient of each task’s loss with respect to the input signal to estimate sensitivity to small changes in each channel. Positive values indicate sensitivity above the mean across channels for that task.',
+      )}
     >
       <MapPanels {...props} />
       <Similarity />

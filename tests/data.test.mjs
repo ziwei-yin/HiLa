@@ -29,12 +29,15 @@ test('summary statistics use sample variance and interpolated quartiles', () => 
 test('only the public figure arrays are present', () => {
   const expected = [
     'ablation',
+    'classification',
+    'crossOrder',
     'decoding',
     'fields',
     'gradient',
     'information',
     'keys',
     'layers',
+    'meg',
     'press',
     'probes',
     'projection',
@@ -201,6 +204,27 @@ test('Figure 4 uses the same zero-shot baseline in both adaptation modes', () =>
   near(mean(transfer[1][11].points[2]), 49.425527);
 });
 
+test('Figure S8 compares linear decoders on matched participants and switched positions', () => {
+  const scores = data('crossOrder');
+  for (const [key, shared, split, q] of [
+    ['finger', 36.8, 48.3, 0.000341797],
+    ['position', 34.0, 26.9, 0.000488281],
+    ['within', 69.0, 66.8, 0.000189887],
+    ['participant', 67.0, 67.2, 0.6698],
+  ]) {
+    const row = scores[key];
+    grid([row.shared, row.split], [2, 14]);
+    near(mean(row.shared), shared, 0.05);
+    near(mean(row.split), split, 0.05);
+    assert.equal(row.q, q);
+  }
+  for (const model of ['shared', 'split']) {
+    scores.finger[model].forEach((finger, i) => {
+      assert.ok(finger + scores.position[model][i] <= 100);
+    });
+  }
+});
+
 test('Figure 5 keeps the paired loss runs and probe ordering aligned', () => {
   const { variants, q12 } = data('variants');
   const [tapping] = data('decoding');
@@ -306,4 +330,61 @@ test('Table S8 links the 27 key classes and 40 word positions to the sentence ex
   assert.equal(letters[26].scores[2], null);
   assert.deepEqual(letters[0].scores[1], [73.84, 2.55]);
   assert.deepEqual(letters[2].scores[1], [11.5, 4.56]);
+});
+
+test('MEG illustration has a full 500 ms window at every prediction', () => {
+  const waves = data('meg');
+  const scores = data('press');
+  assert.equal(waves.length, scores.length);
+  waves.forEach(({ traces, amplitude }, i) => {
+    const samples = (scores[i].pred.length - 1) * 4 + 50;
+    grid(traces, [12, samples], (v) => finite(v, -5, 5));
+    assert.equal(Buffer.from(amplitude, 'base64').length, Math.ceil(samples / 4) * 273);
+  });
+});
+
+test('classification examples retain complete probability distributions', () => {
+  const { sequence, typing: trials } = data('classification');
+  grid(sequence, [2, 5, 20]);
+  assert.equal(trials.length, 3);
+  const top = (row) => row.indexOf(Math.max(...row));
+  for (const [i, typing] of trials.entries()) {
+    const [len, id, keyHits, contextHits, positionHits] = [
+      [48, 173, 42, 47, 15],
+      [46, 143, 43, 0, 16],
+      [37, 162, 36, 0, 12],
+    ][i];
+    assert.equal(typing.text.length, len);
+    assert.equal(typing.recordedSentence, id);
+    assert.equal(
+      typing.prob.filter((row, j) => ' abcdefghijklmnopqrstuvwxyz'[top(row)] === typing.text[j]).length,
+      keyHits,
+    );
+    assert.equal(typing.sentence.filter((row) => top(row) === id).length, contextHits);
+    assert.equal(
+      typing.position.filter(
+        (row, j) => typing.text[j] !== ' ' && top(row) === j - 1 - typing.text.lastIndexOf(' ', j),
+      ).length,
+      positionHits,
+    );
+    if (contextHits) assert.equal(typing.sentenceLabels[id], typing.text);
+    grid(typing.prob, [typing.text.length, 27]);
+    const n = typing.text.length;
+    grid(typing.position, [n, 40]);
+    grid(typing.sentence, [n, 223]);
+    grid(typing.word, [n, 482], (v) => assert.ok(Number.isFinite(v)));
+    grid(typing.helmet, [102, 3], (v) => assert.ok(Number.isFinite(v)));
+    grid(typing.features, [n, 96, 5], (v) => finite(v, 0, 255));
+    grid(typing.traces, [n, 12, 25], (v) => finite(v, -5, 5));
+    grid(typing.strength, [n, 102], (v) => finite(v, 0, 255));
+    grid(typing.traceSites, [12], (v) => finite(v, 0, 101));
+
+    for (const row of typing.sentence) assert.ok(typing.sentenceLabels[row.indexOf(Math.max(...row))]);
+    for (const row of [...sequence.flat(), ...typing.prob, ...typing.position, ...typing.sentence])
+      near(
+        row.reduce((a, b) => a + b, 0),
+        100,
+        0.001,
+      );
+  }
 });

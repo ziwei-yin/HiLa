@@ -9,6 +9,25 @@ const dist = path.join(root, 'dist');
 const read = (name) => readFile(path.join(dist, name));
 const url = async (name, mime) => 'data:' + mime + ';base64,' + (await read(name)).toString('base64');
 let html = (await read('index.html')).toString();
+// Select the prerendered body before importing the interactive code. Keeping the
+// other pages in templates prevents a flash of the English cover at file://.
+const templates = [];
+for (const locale of ['', 'zh/']) {
+  for (const page of ['home', 'model', 'analysis']) {
+    const source = (await read(locale + (page === 'home' ? '' : page + '/') + 'index.html')).toString();
+    const body = source.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1];
+    const key = (locale ? 'zh-CN' : 'en') + '-' + page;
+    templates.push(
+      '<template id="' +
+        key +
+        '">' +
+        body
+          .replace(/<script[^>]*\bsrc="[^"]+"[^>]*><\/script>/g, '')
+          .replace(/src="[^"]*\/figures\/model\.webp"/g, 'data-diagram') +
+        '</template>',
+    );
+  }
+}
 const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>/g)];
 if (scripts.length !== 1 || !scripts[0][1].includes('/_astro/'))
   throw Error('Expected a single Astro browser entry point');
@@ -39,19 +58,39 @@ const bundle = await build({
 });
 if (Object.values(bundle.metafile.outputs).some((o) => o.imports.length))
   throw Error('Remaining script imports');
-html = html.replace(scripts[0][0], '');
-let js = bundle.outputFiles[0].text;
-// Use the same image identifiers in the prerendered markup and hydrated controls.
-const pictures = [];
-for (const name of ['model', 'overview']) {
-  const relative = './figures/' + name + '.png';
-  const data = await url('figures/' + name + '.png', 'image/png');
-  pictures.push('const hila_' + name + '=' + JSON.stringify(data));
-  const literal = new RegExp('([\x27\x22\x60])\\./figures/' + name + '\\.png\\1', 'g');
-  js = js.replace(literal, 'hila_' + name);
-  html = html.replaceAll(relative, data);
-  if (js.includes(relative)) throw Error('Unresolved figure ' + relative);
-}
+const diagram = await url('figures/model.webp', 'image/webp');
+const selectPage = `<script>
+  const query = new URLSearchParams(location.search).get('page');
+  const page = query === 'model' || query === 'analysis' ? query : 'home';
+  let lang = 'en';
+  try {
+    if (localStorage.getItem('hila-language') === 'zh-CN') lang = 'zh-CN';
+  } catch {}
+  document.documentElement.lang = lang;
+  document.body.dataset.language = lang;
+  document.body.dataset.page = page;
+  const body = document.getElementById(lang + '-' + page).content;
+  const diagram = body.querySelector('[data-diagram]');
+  if (diagram) {
+    diagram.removeAttribute('data-diagram');
+    diagram.src = '${diagram}';
+  }
+  document.body.replaceChildren(body);
+</script>`;
+html = html
+  .replace(/<script type="speculationrules">[\s\S]*?<\/script>/g, '')
+  .replace(/<link rel="preload"[^>]*as="font"[^>]*>/g, '')
+  .replace(scripts[0][0], '')
+  .replace(
+    /(<body[^>]*>)[\s\S]*?<\/body>/,
+    (_, opening) => opening + templates.join('') + selectPage + '</body>',
+  )
+  .replace(
+    /href="\.\.?\/(model|analysis)\/([?#][^"]*)?"/g,
+    (_, page, suffix = '') => 'href="?page=' + page + suffix.replace(/^\?/, '&') + '"',
+  )
+  .replaceAll('href="../"', 'href="?page=home"');
+const js = bundle.outputFiles[0].text;
 const mark = await url('mark.svg', 'image/svg+xml');
 html = html.replace(/(href|src)="[^"]*\/mark.svg"/g, (_, attr) => attr + '="' + mark + '"');
 let notices = '';
@@ -73,8 +112,6 @@ const content =
   safe(notices) +
   '</script>' +
   '<script type="module">' +
-  pictures.join(';') +
-  ';' +
   safe(js) +
   '</script>';
 html = html.replace('</body>', () => content + '</body>');
@@ -82,6 +119,4 @@ if (/<script[^>]+\bsrc=|<img\b[^>]+src="(?!data:)|url\(["']?[^()]*?\/fonts\//.te
   throw Error('Offline preview contains an unresolved local dependency');
 await mkdir(path.join(root, 'offline'), { recursive: true });
 await writeFile(path.join(root, 'offline/HiLa-preview.html'), html);
-console.log(
-  'Wrote offline/HiLa-preview.html (' + (Buffer.byteLength(html) / 1024 ** 2).toFixed(2) + ' MiB)',
-);
+console.log('Wrote offline/HiLa-preview.html (' + (Buffer.byteLength(html) / 1024 ** 2).toFixed(2) + ' MiB)');

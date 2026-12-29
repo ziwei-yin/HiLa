@@ -1,57 +1,78 @@
 ---
-const { base } = Astro.props;
+import { coverLabels, pageLink, repositoryUrl, type Page } from '../lib/pages';
+import { drop, drift } from '../lib/filaments';
+interface Props { base: string; page: Page; zh: boolean }
+const { base, page, zh } = Astro.props;
+const label = (name: keyof typeof coverLabels) => zh ? coverLabels[name] : name;
+const languageAction = zh ? 'Switch to English' : '切换到中文';
 ---
 
 <a class="skip" href="#article">
-  Skip to content
+  {label('Skip to content')}
 </a>
 <header class="site-nav">
-  <nav class="wrap" aria-label="Sections">
-    <a class="brand" href="#home">
+  <nav class="wrap" aria-label={zh ? '页面导航' : 'Sections'}>
+    <a class="brand" href={page === 'home' ? '#home' : pageLink(page, 'home')}>
       <img width="33" height="33" alt="" src={base + 'mark.svg'} />
       HiLa<span class="venue">ICLR 2027</span>
     </a>
-    <a href="#explore">Explore</a>
-    <a href="#method">Model</a>
-    <a href="#results">Results</a>
-    <a href="#analysis">Analysis</a>
-    <a href="#code">Code</a>
-    <a href="#citation">Cite</a>
-    <a class="publication" href="https://openreview.net/pdf?id=whosb2J6SI">
-      Paper{' '}
+    <div class="section-links">
+      <a data-page="home" aria-current={page === 'home' ? 'page' : undefined} href={page === 'home' ? '#home' : pageLink(page, 'home')}>{label('Explore')}</a>
+      <a data-page="model" aria-current={page === 'model' ? 'page' : undefined} href={pageLink(page, 'model')}>{label('Model & Results')}</a>
+      <a data-page="analysis" aria-current={page === 'analysis' ? 'page' : undefined} href={pageLink(page, 'analysis')}>{label('Analysis')}</a>
+    </div>
+    <div class="preferences">
+      <button type="button" id="language-toggle" aria-label={languageAction} title={languageAction}>
+        <span lang="zh-CN">中</span><span lang="en">EN</span>
+      </button>
+      <button type="button" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode">
+        <svg class="icon moon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M20.9 13.4A9 9 0 0 1 10.6 3.1a9 9 0 1 0 10.3 10.3Z" />
+        </svg>
+        <svg class="icon sun" aria-hidden="true" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41m0-14.14-1.41 1.41M6.34 17.66l-1.41 1.41" />
+        </svg>
+      </button>
+    </div>
+    <a target="_blank" rel="noopener noreferrer" class="publication" href="https://openreview.net/pdf?id=whosb2J6SI">
+      {label('Paper')}{' '}
       <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
         <path d="M5 19 19 5M6 5h13v13" />
       </svg>
     </a>
   </nav>
-  <div id="progress"></div>
 </header>
 
-<section class="cover" aria-labelledby="title">
+{page === 'home' && <section class="cover"  aria-labelledby="title">
   <div class="field" aria-hidden="true">
-    <canvas></canvas>
-    <canvas></canvas>
-    <canvas></canvas>
+    {drift.map(shift => {
+      const width = 1 + Math.max(0, -shift);
+      return <canvas style={{
+        width: width * 100 + '%', height: (1 + drop) * 100 + '%',
+        '--split': (100 * shift) / width + '%', '--drop': (100 * drop) / (1 + drop) + '%',
+      }}></canvas>;
+    })}
   </div>
-  <div class="mast">
+  <div class="mast" lang="en" translate="no">
     <div class="wordmark" aria-hidden="true">
       HiLa
     </div>
     <h1 id="title">
-      Hierarchical Latent Factorization for <span class="unbroken">Non-invasive</span> Sequential{' '}
+      <span class="name-hi">Hi</span>erarchical <span class="name-la">La</span>tent Factorization for <span class="unbroken">Non-invasive</span> Sequential{' '}
       <span class="unbroken">Motor Decoding</span>
     </h1>
     <p class="question">Decoding finger taps and keystrokes from 500 ms of brain activity.</p>
     <div id="credits">
       <p class="authors">
-        <a href="https://sites.google.com/site/kkornysheva/lab-members">
+        <a target="_blank" rel="noopener noreferrer" href="https://sites.google.com/site/kkornysheva/lab-members">
           Ziwei Yin<sup>1</sup>
         </a>{' '}
-        <a href="https://wurining.com/">
-          Rining Wu<sup>2</sup>
+        <a target="_blank" rel="noopener noreferrer" href="https://wurining.com/">
+          Rining Wu<sup>1,2</sup>
         </a>{' '}
-        <a href="https://jiankliu.github.io/">
-          Jian K. Liu<sup>1</sup>
+        <a target="_blank" rel="noopener noreferrer" href="https://jiankliu.github.io/">
+          Jian K. Liu<sup>1,*</sup>
         </a>
       </p>
       <p class="institutions">
@@ -60,24 +81,25 @@ const { base } = Astro.props;
         </span>{' '}
         <span>
           <sup>2</sup> University of Leeds
-        </span>
+        </span>{' '}
+        <a href="mailto:j.liu.22@bham.ac.uk"><sup>*</sup> Corresponding author</a>
       </p>
       <p class="mobile-venue">ICLR 2027</p>
     </div>
     <div class="links">
-      <a class="primary" href="https://openreview.net/pdf?id=whosb2J6SI">
+      <a target="_blank" rel="noopener noreferrer" class="primary" href="https://openreview.net/pdf?id=whosb2J6SI">
         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
           <path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6" />
         </svg>
         Paper
       </a>
-      <a href="https://openreview.net/forum?id=whosb2J6SI">
+      <a target="_blank" rel="noopener noreferrer" href="https://openreview.net/forum?id=whosb2J6SI">
         OpenReview
         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
           <path d="M5 19 19 5M6 5h13v13" />
         </svg>
       </a>
-      <a id="code-link" href="#code">
+      <a target="_blank" rel="noopener noreferrer" id="code-link" href={repositoryUrl}>
         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
           <path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18" />
         </svg>
@@ -91,13 +113,13 @@ const { base } = Astro.props;
     aria-label="Isolate a strand in the illustration. Select again to show all three."
   >
     <button aria-pressed="false" class="target-strand">
-      Finger
+      {label('Finger')}
     </button>
     <button aria-pressed="false" class="order-strand">
-      Position
+      {label('Position')}
     </button>
     <button aria-pressed="false" class="context-strand">
-      Sequence
+      {label('Sequence')}
     </button>
   </div>
   <a class="descend" href="#explore">
@@ -106,7 +128,7 @@ const { base } = Astro.props;
         <path d="M12 3v18M4 13l8 8 8-8" />
       </svg>
     </span>{' '}
-    Explore a press
+    {label('Explore a press')}
   </a>
   <p class="strand-note" aria-live="polite"></p>
-</section>
+</section>}

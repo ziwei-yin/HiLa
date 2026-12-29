@@ -13,7 +13,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "offline": "astro build && node scripts/offline.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node --env-file-if-exists=.env tests/browser.mjs"
   },
   "dependencies": {
     "@astrojs/react": "7.1.11",
@@ -29,6 +29,7 @@
     "@types/react": "^19.3",
     "@types/react-dom": "^19.3",
     "@vitejs/plugin-react": "6.3.1",
+    "compression": "^1.8.2",
     "esbuild": "^0.27.0",
     "playwright-core": "1.45.3",
     "typescript": "~6.0.3"

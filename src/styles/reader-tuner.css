@@ -1,0 +1,311 @@
+/* The compact dev panel sits below the index. Reserve room only while open. */
+#reader-tuner {
+  /* Use a fixed reference so the swatches remain comparable. */
+  --surface: light-dark(white, #161a20);
+  --active: var(--teal, #006d60);
+  --tint: color-mix(in srgb, var(--active) 10%, var(--surface, white));
+  --pad: 12px;
+  position: fixed;
+  left: max(var(--pad), (100vw - 1280px) / 2);
+  bottom: max(var(--pad), env(safe-area-inset-bottom));
+  z-index: 8;
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  background: var(--surface, white);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 4px 20px rgb(23 39 66 / 9%);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.35;
+  accent-color: var(--active);
+}
+#reader-tuner [hidden],
+:root[data-theme='dark'] .tuner-bg-light,
+:root:not([data-theme='dark']) .tuner-bg-dark,
+:root[lang='en'] #reader-tuner [lang='zh-CN'],
+:root[lang='zh-CN'] #reader-tuner [lang='en'],
+#tuner-toggle[aria-expanded='false'] :is(.tuner-profile, .collapse-tuner) {
+  display: none;
+}
+#reader-tuner button:not(:disabled):hover {
+  color: var(--active);
+  background: var(--tint);
+}
+#tuner-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  border-radius: 9px;
+  font-weight: 650;
+  color: var(--active);
+  padding: 10px 13px;
+}
+#tuner-toggle .icon {
+  width: 16px;
+  height: 16px;
+}
+.tuner-profile {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 450;
+}
+#tuner-panel {
+  width: clamp(226px, calc(22.7vw - 28px), 246px);
+  max-height: min(354px, 48dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--pad) var(--pad);
+  scrollbar-width: thin;
+}
+.tuner-groups,
+.tuner-actions {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.tuner-groups button {
+  flex: 1 auto;
+  padding: 8px 3px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.tuner-groups button[aria-pressed='true'] {
+  color: var(--active);
+  border-color: currentColor;
+  font-weight: 630;
+}
+.tuner-fields {
+  margin-block: 7px;
+}
+.tuner-field {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 50px;
+  gap: 6px;
+  align-items: center;
+}
+#tuner-panel input[type='range'] {
+  height: 28px;
+}
+.tuner-palette {
+  display: grid;
+  grid-template-columns: auto minmax(7em, 1fr) minmax(0, 45%);
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.tuner-palette:hover,
+.tuner-palette:has(:checked) {
+  background: var(--tint);
+}
+.tuner-palette:has(:checked) {
+  color: var(--active);
+  font-weight: 630;
+}
+.tuner-palette input {
+  margin: 0;
+  cursor: pointer;
+}
+.tuner-background {
+  grid-template-columns: auto 30px 1fr auto;
+  min-height: 38px;
+  gap: 8px;
+}
+.tuner-background :is(code, small) {
+  font: 450 11px var(--mono);
+  color: var(--muted);
+}
+.tuner-chip {
+  height: 24px;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: 4px;
+}
+.tuner-chip.original {
+  background: linear-gradient(115deg, #f7f7f4 50%, white 50%);
+}
+.tuner-bg-dark .original {
+  background: linear-gradient(115deg, #0e131a 50%, #121719 50%);
+}
+.tuner-swatches {
+  display: grid;
+  gap: 4px;
+}
+.tuner-ramp,
+.tuner-series span {
+  height: 8px;
+  border-radius: 2px;
+}
+.tuner-series {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 2px;
+}
+.tuner-value {
+  padding-block: 5px;
+  font: 500 11px var(--mono);
+  color: var(--active);
+  text-align: right;
+}
+.tuner-value:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.tuner-actions {
+  padding-top: 9px;
+  justify-content: space-between;
+}
+.tuner-actions button {
+  padding: 7px;
+  border-radius: 4px;
+}
+#tuner-copy {
+  background: var(--active);
+  color: var(--surface, white);
+  padding-inline: 11px;
+  font-weight: 610;
+}
+#tuner-panel [role='status']:not(:empty) {
+  display: block;
+  color: var(--active);
+  margin-top: 6px;
+}
+#tuner-export {
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  color: inherit;
+  font: 12px var(--mono);
+  resize: vertical;
+}
+@media (min-width: 1001px) {
+  body:has(#tuner-toggle[aria-expanded='true']) .chapters {
+    max-height: max(40px, calc(100dvh - var(--bar) - 116px - min(354px, 48dvh)));
+  }
+}
+@media (max-width: 1000px) {
+  /* Extend the mobile chapter rail through the footer, keeping the dev tool
+     outside React's tree and away from the article controls. */
+  #article > .publication-body:not(.footer-body) {
+    display: contents;
+  }
+  #article > .publication-body:not(.footer-body) > :is(aside, article) {
+    width: min(92%, 880px);
+    margin-inline: auto;
+  }
+  .chapter-mobile {
+    gap: 10px;
+  }
+  .chapter-counter {
+    width: 36px;
+    margin-left: 46px;
+  }
+  body:not([data-page='home']) #reader-tuner {
+    top: calc(var(--bar) + 1px);
+    bottom: auto;
+    left: auto;
+    right: calc(max(4vw, (100vw - 880px) / 2) + 122px);
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+  #tuner-toggle {
+    width: 36px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  #tuner-toggle[aria-expanded='true'] {
+    background: var(--tint);
+  }
+  body:not([data-page='home']) #tuner-toggle :is([lang], .tuner-profile, .collapse-tuner) {
+    display: none;
+  }
+  body:not([data-page='home']) #tuner-panel {
+    position: fixed;
+    top: calc(var(--bar) + 51px);
+    left: max(12px, (100vw - 880px) / 2);
+    width: min(292px, calc(100vw - 24px));
+    /* Keep the five backgrounds and the action row visible together. */
+    max-height: min(clamp(304px, 44dvh, 396px), calc(100dvh - var(--bar) - 64px));
+    background: var(--surface, white);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgb(23 39 66 / 9%);
+  }
+  .tuner-groups {
+    border-top: 0;
+  }
+  .tuner-field {
+    gap: 10px;
+  }
+  #tuner-panel input[type='range'] {
+    height: 34px;
+  }
+  .tuner-palette {
+    min-height: 46px;
+  }
+  .tuner-background {
+    min-height: 40px;
+  }
+}
+@media (max-width: 420px) {
+  .chapter-counter {
+    margin: 0;
+    visibility: hidden;
+  }
+  #reader-tuner {
+    right: calc(4vw + 76px);
+  }
+}
+
+/* Keep the cover's lower-left Explore link clear. */
+body[data-page='home'] #reader-tuner {
+  left: auto;
+  right: var(--pad);
+}
+body[data-page='home'] .footer-links {
+  padding-bottom: max(64px, calc(env(safe-area-inset-bottom) + 50px));
+}
+@media (max-width: 1000px) {
+  body[data-page='home'] #tuner-toggle {
+    width: 100%;
+    padding-inline: 12px;
+  }
+  body[data-page='home'] #tuner-panel {
+    width: min(254px, calc(100vw - 28px));
+    max-height: min(350px, calc(100dvh - 132px));
+  }
+}
+
+/* The original cover used warm paper against a white article. */
+:root:not([data-theme='dark'])[data-bg-light='original'] {
+  --paper: #f7f7f4;
+  --preview-background: #f9f9f7;
+}
+
+/* Tint the translucent header and the mobile cover without changing their blur. */
+:root:not([data-theme='dark']) .site-nav {
+  background: color-mix(in srgb, var(--surface, white) 95%, transparent);
+}
+:root[data-theme='dark'] .site-nav {
+  background: color-mix(in srgb, var(--preview-background, #0f141b) 83%, transparent);
+}
+:root:not([data-theme='dark']) .mast::before {
+  background: color-mix(in srgb, var(--preview-background, white) 89%, transparent);
+}
+:root[data-theme='dark'] .mast::before {
+  background: color-mix(in srgb, var(--preview-background, #0b1018) 79%, transparent);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  :root:not([data-theme='dark']) .site-nav {
+    background: color-mix(in srgb, var(--surface, white) 78%, transparent);
+  }
+  :root:not([data-theme='dark']) .mast::before {
+    background: color-mix(in srgb, var(--preview-background, white) 74%, transparent);
+  }
+}

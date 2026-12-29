@@ -1,20 +1,24 @@
-import { Fragment, useState } from 'react';
+import { ChartFigure, Term } from './ChartHelp';
+import { useChartColors } from '../lib/useChartColors';
+import { useTranslation } from '../lib/language';
+import { Fragment, useState, type CSSProperties } from 'react';
 import information from '../data/information.json';
-import { Caption, Chapter, Choice, DataSheet, useWidth } from './UI';
-import { ids, mean, sd, run, clamp, heatCell } from '../lib/metrics';
+import { Chapter, Choice, DataSheet, trackRow, useWidth } from './UI';
+import { ids, mean, sd } from '../lib/metrics';
 import { Variants, settingName } from './Variants';
 import probes from '../data/probes.json';
 import { Projections } from './Projections';
-import { IndexControl } from './Distribution';
+import { CrossOrder } from './CrossOrder';
+import { Interval } from './Distribution';
 
 const { matrix, residual } = information;
 const factors = ['Sequence', 'Finger', 'Position'];
-const cells = matrix.map((_, n) => factors[Math.floor(n / 3)] + ' → ' + factors[n % 3]);
+
 const remaining = [
-  'Sequence · All branches',
-  'Sequence · Finger branch',
-  'Position · All branches',
-  'Position · Finger branch',
+  'Sequence (all branches)',
+  'Sequence (finger branch)',
+  'Position (all branches)',
+  'Position (finger branch)',
 ];
 const summary = (v: number[]) => mean(v).toFixed(4) + ' ± ' + sd(v).toFixed(4);
 
@@ -25,8 +29,12 @@ type MatrixProps = {
   setProbe: (v: number) => void;
 };
 function Matrix({ which, pick, probed, setProbe }: MatrixProps) {
+  const color = useChartColors('sequential');
+  const { tr, zh } = useTranslation();
+  const cells = matrix.map((_, n) => tr(factors[Math.floor(n / 3)]) + ' → ' + tr(factors[n % 3]));
   const isProbe = probed >= 0;
   const rows = isProbe ? probes[probed] : matrix;
+  const ceiling = isProbe ? 70 : 0.4;
   const display = (v: number) => v.toFixed(isProbe ? 2 : 4);
   const format = (v: number[]) => {
     if (!isProbe) return summary(v);
@@ -35,121 +43,171 @@ function Matrix({ which, pick, probed, setProbe }: MatrixProps) {
   };
   const name = (i: number) => settingName(i ? i + 1 : 0);
   return (
-    <figure id="information">
+    <ChartFigure id="information">
       <div className="tools">
         <Choice
           label="Representation measure"
-          options={['Normalized MI', 'Linear probe']}
+          options={['Normalised MI', 'Linear probe']}
           index={+isProbe}
           set={(n) => setProbe(n ? 0 : -1)}
         />
-        {isProbe && <IndexControl label="Loss" count={13} index={probed} format={name} change={setProbe} />}
         <DataSheet
-          title={isProbe ? name(probed) + ' · Probe accuracy (%)' : 'Normalized mutual information'}
-          headers={['Branch → label', 'Mean ± SD', ...ids(20).map(run)]}
+          title={
+            isProbe ? tr(name(probed)) + ' ' + tr('Probe accuracy (%)') : tr('Normalised mutual information')
+          }
+          headers={['Branch → label', 'Mean ± SD']}
           rows={(isProbe ? rows : [...matrix, ...residual]).map((v, i) => [
             i < 9 ? cells[i] : remaining[i - 9] + ' given finger',
             format(v),
-            ...v.map((n) => n.toFixed(6)),
           ])}
           source={
             isProbe
-              ? 'Figure S8 · Branch and target probe records'
-              : 'Figure 5e · Validation MI estimates and factor entropies'
+              ? tr('Branch and target probe records')
+              : tr('Validation MI estimates and factor entropies')
           }
         >
           {isProbe
-            ? 'A separate linear classifier predicts each target from the selected branch. Summary SD is over four seed means.'
-            : 'Each entry divides mean per-dimension mutual information by the corresponding label entropy. Conditional results use conditional entropy.'}
+            ? tr(
+                'We trained a separate linear classifier for each label using features from the selected branch. The standard deviation is calculated across the four seed means.',
+              )
+            : tr(
+                'Each cell shows the mean mutual information across feature dimensions divided by the entropy of the label. For conditional mutual information, the denominator is the conditional entropy.',
+              )}
         </DataSheet>
       </div>
-      <div className="two-plots mi-panel">
-        <div
-          className="info-grid"
-          role="group"
-          aria-label="Rows are branches. Columns are observed labels."
-        >
-          <span>
-            Branch ↓<br />
-            Label →
-          </span>
-          {factors.map((f) => (
-            <b key={f}>{f}</b>
-          ))}
-          {factors.map((name, i) => (
-            <Fragment key={name}>
-              <b className="branch-name">{name}</b>
-              {ids(3).map((j) => {
-                const k = i * 3 + j,
-                  m = mean(rows[k]),
-                  strength = clamp((m / (isProbe ? 70 : 0.4)) ** 0.68, 0, 1);
-                return (
-                  <button
-                    key={j}
-                    style={heatCell(strength)}
-                    aria-pressed={which === k}
-                    aria-label={cells[k] + ' ' + m.toFixed(isProbe ? 2 : 3)}
-                    onPointerEnter={(e) => {
-                      if (e.pointerType === 'mouse') pick(k);
-                    }}
-                    onClick={() => pick(k)}
-                  >
-                    {m.toFixed(isProbe ? 2 : 3)}
-                  </button>
-                );
-              })}
-            </Fragment>
-          ))}
-        </div>
-        <div className="fold-panel">
-          <div className="pair">
-            <b>{cells[which]}</b>
-            <span>{format(rows[which])}</span>
-          </div>
-          <table
-            aria-label={
-              cells[which] + (isProbe ? ' linear probe accuracy' : ' normalized MI') + ' by training run'
-            }
+      <div className={'two-plots mi-panel' + (isProbe ? ' probe-panel' : '')}>
+        <div>
+          {isProbe && (
+            <div className="pair probe-heading">
+              <b>{tr(name(probed))}</b>
+              <span>{format(rows[which])}</span>
+            </div>
+          )}
+          <div
+            className="info-grid"
+            data-plot="matrix"
+            role="group"
+            aria-label={tr('Rows are branches. Columns are observed labels.')}
           >
-            <thead>
-              <tr>
-                <th>Seed</th>
-                {ids(5).map((i) => (
-                  <th key={i}>Fold {i + 1}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {ids(4).map((i) => (
-                <tr key={i}>
-                  <th>{i}</th>
-                  {ids(5).map((j) => (
-                    <td key={j}>{display(rows[which][5 * i + j])}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            <span>
+              {tr('Branch ↓')}
+              <br />
+              {tr('Label →')}
+            </span>
+            {factors.map((f) => (
+              <b key={f}>
+                <Term name={f} />
+              </b>
+            ))}
+            {factors.map((name, i) => (
+              <Fragment key={name}>
+                <b className="branch-name">
+                  <Term name={name} />
+                </b>
+                {ids(3).map((j) => {
+                  const k = i * 3 + j,
+                    m = mean(rows[k]),
+                    strength = m / ceiling;
+                  return (
+                    <button
+                      key={j}
+                      style={{ ...color(strength).style, '--row': i } as CSSProperties}
+                      aria-pressed={which === k}
+                      aria-label={cells[k] + ' ' + m.toFixed(isProbe ? 2 : 3)}
+                      onPointerEnter={(e) => {
+                        if (e.pointerType === 'mouse') pick(k);
+                      }}
+                      onClick={() => pick(k)}
+                    >
+                      {m.toFixed(isProbe ? 2 : 3)}
+                    </button>
+                  );
+                })}
+              </Fragment>
+            ))}
+          </div>
+          <div className="score-scale">
+            <span>0</span>
+            <i />
+            <span>{ceiling}</span>
+            <strong>{isProbe ? tr('Accuracy') + (zh ? '（%）' : ' (%)') : tr('Normalised MI')}</strong>
+          </div>
         </div>
+        {isProbe ? (
+          <div className="probe-list row-track" role="group" aria-label={tr('Select a loss setting')}>
+            <div className="probe-row">
+              <span>{tr('Loss setting')}</span>
+              <span>{cells[which]}</span>
+              <span>
+                <Term name="SD">{tr('Mean ± SD')}</Term>
+              </span>
+            </div>
+            {probes.map((values, i) => (
+              <button
+                key={i}
+                type="button"
+                className="probe-row"
+                aria-pressed={i === probed}
+                onPointerEnter={(e) => {
+                  trackRow(e);
+                  if (e.pointerType === 'mouse') setProbe(i);
+                }}
+                onClick={() => setProbe(i)}
+              >
+                <span>{tr(name(i))}</span>
+                <span className="probe-meter" aria-hidden="true">
+                  <i style={{ width: (100 * mean(values[which])) / ceiling + '%' }} />
+                </span>
+                <span>{format(values[which])}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="fold-panel">
+            <div className="pair">
+              <b>{tr(cells[which])}</b>
+              <span>{format(rows[which])}</span>
+            </div>
+            <table aria-label={tr(factors[Math.floor(which / 3)]) + (zh ? '分支汇总' : ' branch summary')}>
+              <thead>
+                <tr>
+                  <th>{tr('Target label')}</th>
+                  <th>
+                    <Term name="SD">{tr('Mean ± SD')}</Term>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {factors.map((label, j) => {
+                  const k = which - (which % 3) + j;
+                  return (
+                    <tr key={label} className={which === k ? 'picked' : undefined}>
+                      <th>
+                        <Term name={label} />
+                      </th>
+                      <td>{format(rows[k])}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
-      {isProbe ? (
-        <Caption source="Figure S8.">
-          Probe accuracy (%). Each cell tests how well a linear classifier can read a label from one branch.
-          The mean and sample SD summarize four seed means after averaging five folds per seed. The shared
-          model has no separate branches, so it has no probe panel here.
-        </Caption>
-      ) : (
-        <Caption source="Figure 5e.">
-          Normalized mutual information (MI) is I(branch, label) / H(label). MI is estimated for each latent
-          dimension with three nearest neighbours on validation windows, then averaged. The selected cell
-          shows mean ± sample SD across 20 runs.
-        </Caption>
-      )}
-    </figure>
+      <figcaption>
+        {isProbe
+          ? zh
+            ? '选择一行可切换损失函数设置。选择矩阵中的单元格，可比较不同设置下的线性探针准确率。'
+            : 'Select a row to change the loss setting, or a matrix cell to compare probe accuracy across settings.'
+          : zh
+            ? '行对应分支，列对应标签。颜色越深，归一化互信息越高。'
+            : 'Rows correspond to branches and columns to labels. Darker cells indicate higher normalised mutual information.'}
+      </figcaption>
+    </ChartFigure>
   );
 }
 function Information(props: MatrixProps) {
-  const [focus, highlight] = useState(0);
+  const { tr, zh } = useTranslation();
   const [kind, show] = useState(0);
   const [ref, w, plotSize] = useWidth(420);
   const x = (v: number) => 20 + (v / 0.2) * (w - 40);
@@ -157,16 +215,21 @@ function Information(props: MatrixProps) {
     b = residual[2 * kind + 1];
   return (
     <>
-      <h3>What does each branch retain?</h3>
+      <h3 id="branch-information">{tr('Information retained by each branch')}</h3>
       <p>
-        Each branch carries the most information about its own label. Select a cell to see the 20 estimates
-        behind its mean. Switch to a linear probe to test how accurately a classifier can recover that
-        label.
+        {tr(
+          'If each branch specialises in its assigned task, its own label should be easier to decode than the other two. We tested all nine combinations of branches and labels.',
+        )}
       </p>
       <Matrix {...props} />
-      <figure>
+      <p className="reading">
+        {zh
+          ? '各分支与其对应任务标签的互信息最高，但其他任务的标签也能从这些特征中解码出来。例如，使用手指分支的特征时，线性探针对敲击位置的识别准确率为 47.95%，使用位置分支的特征时为 61.67%。'
+          : 'Each branch shared the most information with its own label, although its features also carried information about other tasks. For example, a linear probe identified tap position with 47.95% accuracy from the finger branch and 61.67% from the position branch.'}
+      </p>
+      <ChartFigure>
         <div className="tools">
-          <h3>Information beyond finger identity</h3>
+          <h3>{tr('Sequence and position information given finger identity')}</h3>
           <Choice
             label="Conditional information"
             options={['Sequence', 'Position']}
@@ -174,105 +237,91 @@ function Information(props: MatrixProps) {
             set={show}
           />
         </div>
+        <p className="reading">
+          {zh
+            ? '即使已知某次敲击使用的是无名指，敲击位置和序列仍可能不同。为衡量特征中保留的这两类信息，我们按手指对样本分组，比较同一模型中手指分支的特征与三个分支拼接后的特征。'
+            : 'Even when the ring finger makes the tap, its position and the sequence can vary. We grouped windows by finger and compared the information retained by the finger branch alone with that retained by all three branches combined in the same model.'}
+        </p>
         <div className="two-plots residual">
           <div className="plot" ref={ref}>
             <svg
-              {...plotSize(199)}
+              {...plotSize(100)}
+              data-plot="intervals"
               role="img"
-              className="scrub"
-              aria-label={
-                'Conditional normalized information about ' +
-                (kind ? 'position' : 'sequence') +
-                '. Line segments join matched seed and fold pairs.'
-              }
-              onPointerMove={(e) => {
-                if (e.pointerType === 'mouse') {
-                  const { top } = e.currentTarget.getBoundingClientRect();
-                  highlight(clamp(Math.round((e.clientY - top - 9) / 8), 0, 19));
-                }
-              }}
-              onClick={(e) =>
-                highlight(
-                  clamp(
-                    Math.round((e.clientY - e.currentTarget.getBoundingClientRect().top - 9) / 8),
-                    0,
-                    19,
-                  ),
-                )
-              }
+              aria-label={tr('Conditional information, mean and standard deviation')}
             >
               {[0, 0.05, 0.1, 0.15, 0.2].map((t) => (
                 <g key={t} transform={'translate(' + x(t) + ',0)'}>
-                  <path d="M0 0v168" stroke="#dce2ed" />
-                  <text y="188" textAnchor="middle">
+                  <path d="M0 0v74" stroke="var(--line)" />
+                  <text y="92" textAnchor="middle">
                     {t.toFixed(2)}
                   </text>
                 </g>
               ))}
-              {ids(20).map((i) => (
-                <g key={i} transform={'translate(0,' + (9 + i * 8) + ')'} opacity={focus === i ? 1 : 0.65}>
-                  <line
-                    x1={x(b[i])}
-                    x2={x(a[i])}
-                    stroke={focus === i ? 'var(--ink)' : '#b1bfda'}
-                    strokeWidth={focus === i ? 2.5 : 1}
+              {[a, b].map((values, i) => (
+                <g
+                  key={i}
+                  transform={`translate(0 ${19 + 36 * i})`}
+                  color={i ? 'var(--chart-primary)' : 'var(--chart-secondary)'}
+                >
+                  <Interval
+                    lower={x(mean(values) - sd(values))}
+                    upper={x(mean(values) + sd(values))}
+                    center={x(mean(values))}
                   />
-                  <circle cx={x(a[i])} fill="var(--copper)" r={focus === i ? 5 : 3} />
-                  <circle cx={x(b[i])} fill="var(--blue)" r={focus === i ? 5 : 3} />
                 </g>
               ))}
             </svg>
           </div>
           <div>
-            <IndexControl label="Inspect" count={20} index={focus} format={run} change={highlight} />
             <table>
               <thead>
                 <tr>
-                  <th>Features</th>
-                  <th>Mean ± SD</th>
-                  <th>Selected</th>
+                  <th>{tr('Features')}</th>
+                  <th>
+                    <Term name="SD">{tr('Mean ± SD')}</Term>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {[a, b].map((v, i) => (
                   <tr key={i}>
                     <th>
-                      <i className="dot" style={{ background: i ? 'var(--blue)' : 'var(--copper)' }} />
-                      {i ? 'Finger only' : 'All branches'}
+                      <i
+                        className="dot"
+                        style={{ background: i ? 'var(--chart-primary)' : 'var(--chart-secondary)' }}
+                      />
+                      <Term name={i ? 'Finger only' : 'All branches'} />
                     </th>
                     <td>{summary(v)}</td>
-                    <td>{v[focus].toFixed(5)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </div>
-        <Caption source="Conditional analysis.">
-          Each line links the finger branch to the concatenation of all three branches in the same split
-          model. Estimates are computed within each finger class, weighted by class frequency and normalized
-          by the remaining label entropy. The two sets of features come from the same trained model.
-        </Caption>
-      </figure>
+      </ChartFigure>
+      <p className="reading">
+        {zh
+          ? '给定敲击手指后，三个分支合并时与序列标签的归一化条件互信息为 0.1662，单独使用手指分支时为 0.0632。位置标签也呈现相同趋势。手指分支仍保留部分序列和位置信息，辅助分支则提供了额外信息。'
+          : 'For sequence identity, normalised conditional mutual information was 0.1662 for the three branches combined and 0.0632 for the finger branch alone. Tap position showed the same pattern. The finger branch retained some information about both labels, and the auxiliary branches provided additional information.'}
+      </p>
     </>
   );
 }
 
 export function Representation() {
+  const { tr } = useTranslation();
   const [which, pick] = useState(4),
     [probed, setProbe] = useState(-1);
   return (
     <>
       <Chapter
         id="branches"
-        title="Where do the labels separate?"
-        intro={
-          <>
-            The shared and split models have similar finger accuracy. Their internal representations look
-            different. Follow a colour from the shared representation to the corresponding branch to see
-            which windows group together.
-          </>
-        }
+        title="Latent representations"
+        intro={tr(
+          'The shared and split models identify fingers with similar accuracy. How do their representations differ? We used t-SNE to visualise the features each model extracted from the same 6,318 tapping windows. Windows from the same sequence cluster more closely in the sequence branch than in the shared representation.',
+        )}
       >
         <Projections
           focus={(c) => {
@@ -281,8 +330,9 @@ export function Representation() {
           }}
         />
         <Information which={which} pick={pick} probed={probed} setProbe={setProbe} />
+        <CrossOrder />
       </Chapter>
-      <Variants probe={(n) => setProbe(n === 0 ? 0 : n - 1)} />
+      <Variants />
     </>
   );
 }

@@ -1,27 +1,10 @@
-import { memo, useRef, useState, useEffect } from 'react';
-import { Trace, Press } from './Press';
-import { Architecture } from './Architecture';
-import { Decoding, Benchmarks } from './Decoding';
-import { Typing } from './Typing';
-import { Transfer } from './Transfer';
-import { Representation } from './Representation';
-import { SensorStudy } from './Sensors';
+import { ReaderHeader } from './ReaderHeader';
+import { InitialChinese, useTranslation } from '../lib/language';
+import { Fragment, memo, useRef, useState, useEffect } from 'react';
+import type { ReactNode } from 'react';
+import { repositoryUrl, sections as pages, type Page } from '../lib/pages';
 import { Icon } from './UI';
 
-const sections = [
-  ['scores-demo', 'Press decoder'],
-  ['method', 'Model & ablation'],
-  ['results', 'Supervision'],
-  ['benchmarks', 'Benchmarks'],
-  ['typing', 'Keystrokes'],
-  ['analysis', 'Transfer'],
-  ['branches', 'Representations'],
-  ['variants', 'Loss variants'],
-  ['sensors', 'Sensor ablation'],
-  ['gradients', 'Task gradients'],
-  ['code', 'Reproduction'],
-  ['citation', 'Citation'],
-];
 const citation = `@inproceedings{yin2027hila,
   title     = {Hierarchical Latent Factorization for Non-invasive Sequential Motor Decoding},
   author    = {Yin, Ziwei and Wu, Rining and Liu, Jian K.},
@@ -29,13 +12,13 @@ const citation = `@inproceedings{yin2027hila,
   year      = {2027},
   url       = {https://openreview.net/forum?id=whosb2J6SI}
 }`;
-const commands = 'python -m pip install -e .\npython -m hila.train\npython -m hila.train --task typing';
-function Snippet({ id, text, action }: { id: string; text: string; action: string }) {
+
+function Citation() {
   const [status, setStatus] = useState('');
   const snippet = useRef<HTMLElement>(null);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(citation);
       setStatus('Copied');
     } catch {
       const range = document.createRange();
@@ -59,99 +42,143 @@ function Snippet({ id, text, action }: { id: string; text: string; action: strin
         <span role="status">{status}</span>
         <button className="text-link" onClick={copy}>
           <Icon name="copy" />
-          {action}
+          Copy BibTeX
         </button>
       </div>
       <pre>
-        <code id={id} ref={snippet}>
-          {text}
+        <code id="bibtex" ref={snippet}>
+          {citation}
         </code>
       </pre>
     </div>
   );
 }
 
-const Results = memo(function Results() {
+const PageFooter = memo(function PageFooter() {
   return (
-    <>
-      <Decoding />
-      <Benchmarks />
-      <Typing />
-      <Transfer />
-      <Representation />
-      <SensorStudy />
+    <footer>
       <section className="chapter" id="code">
-        <h2>Reproduction</h2>
+        <h2>Code access</h2>
         <p className="dek">
-          Run the two training examples from the <a id="repository-link">HiLa repository</a> in a Python
-          3.10+ environment. Both examples use synthetic data to check the training loop on a CPU.
+          The HiLa source code is available under the MIT License.{' '}
+          <a id="repository-link" href={repositoryUrl} target="_blank" rel="noopener noreferrer">
+            GitHub <Icon name="open" />
+          </a>
         </p>
-        <Snippet id="commands" text={commands} action="Copy commands" />
         <h3>Data access</h3>
         <p>
-          The experiments use <a href="https://doi.org/10.1016/j.neuron.2019.01.018">Neuron2019</a> for
-          sequential finger tapping and <a href="https://doi.org/10.1038/s41593-026-02303-2">SpanishBCBL</a>{' '}
-          for typing. A <a href="https://doi.org/10.17632/fxbmm66cr6.1">public tapping example</a> covers
-          only part of the study. For the complete datasets or reproduction materials, contact{' '}
+          We used{' '}
+          <a target="_blank" rel="noopener noreferrer" href="https://doi.org/10.1016/j.neuron.2019.01.018">
+            Neuron2019
+          </a>{' '}
+          for sequential finger tapping and{' '}
+          <a target="_blank" rel="noopener noreferrer" href="https://doi.org/10.1038/s41593-026-02303-2">
+            SpanishBCBL
+          </a>{' '}
+          for typing. A{' '}
+          <a target="_blank" rel="noopener noreferrer" href="https://doi.org/10.17632/fxbmm66cr6.1">
+            public tapping example
+          </a>{' '}
+          contains a subset of the study data. For the full datasets or materials to reproduce the results, contact{' '}
           <a href="mailto:zxy370@student.bham.ac.uk">Ziwei Yin</a>.
         </p>
       </section>
       <section id="citation" className="chapter">
         <h2>Cite HiLa</h2>
-        <Snippet id="bibtex" text={citation} action="Copy BibTeX" />
+        <Citation />
       </section>
-      <footer>
+      <div className="footer-links">
         <a href="#home">
           Back to top <Icon name="up" />
         </a>
-        <a href="https://openreview.net/forum?id=whosb2J6SI">
+        <p className="site-credit">
+          <span>Ziwei Yin, Rining Wu &amp; Jian K. Liu</span>
+          <span>Built with Astro and React</span>
+        </p>
+        <a href="https://openreview.net/forum?id=whosb2J6SI" target="_blank" rel="noopener noreferrer">
           OpenReview <Icon name="open" />
         </a>
-      </footer>
-    </>
+      </div>
+    </footer>
   );
 });
 
-export default function Article() {
+const subsections: Record<string, [string, string][]> = {
+  method: [
+    ['activations', 'Layer activations'],
+    ['ablation', 'Component ablation'],
+  ],
+  results: [['objective-detail', 'Paired comparisons']],
+  typing: [['key-rates', 'Recall by class']],
+  analysis: [['new-sequences', 'Unseen sequences']],
+  branches: [
+    ['branch-information', 'Branch information'],
+    ['cross-order', 'Cross-order decoding'],
+  ],
+  gradients: [['similarity', 'Task similarity']],
+};
+
+type ArticleProps = { page: Page; children: ReactNode };
+
+export default function Article({ zh, ...props }: ArticleProps & { zh: boolean }) {
+  return (
+    <InitialChinese.Provider value={zh}>
+      <ArticleBody {...props} />
+    </InitialChinese.Provider>
+  );
+}
+
+function ArticleBody({ page, children }: ArticleProps) {
+  const sections = pages[page];
+  const { tr } = useTranslation();
   useEffect(() => {
+    document.getElementById('article')!.dataset.interactive = 'true';
     window.dispatchEvent(new Event('hila:interactive'));
   }, []);
-  const [finger, pick] = useState(4);
-  const [seq, setSeq] = useState(0);
-  const selection = { finger, pick, seq, setSeq };
   return (
     <>
-      <Trace finger={finger} pick={pick} />
-      <div className="publication-body">
-        <aside>
-          <div className="chapter-mobile">
-            <button className="menu-toggle" aria-expanded="false" aria-controls="chapters">
-              <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 5h18M3 12h13M3 19h16" />
-              </svg>
-              <span>Press decoder</span>
-            </button>
-            <span className="chapter-counter">1 / {sections.length}</span>
-            <a className="prev-section" href="#explore" aria-label="Previous section">
-              <Icon name="up" />
-            </a>
-            <a className="next-section" href="#method" aria-label="Next section">
-              <Icon name="down" />
-            </a>
-          </div>
-          <nav className="chapters" id="chapters" aria-label="Article contents">
-            {sections.map(([key, label]) => (
-              <a key={key} href={'#' + key}>
-                {label}
+      {page === 'home' && children}
+      {page !== 'home' && (
+        <div className="publication-body">
+          <aside>
+            <div className="chapter-mobile">
+              <button className="menu-toggle" aria-expanded="false" aria-controls="chapters">
+                <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 5h18M3 12h13M3 19h16" />
+                </svg>
+                <span>{tr(sections[0][1])}</span>
+              </button>
+              <span className="chapter-counter">1 / {sections.length}</span>
+              <a className="prev-section" href="#home" aria-label={tr('Previous section')}>
+                <Icon name="up" />
               </a>
-            ))}
-          </nav>
-        </aside>
-        <article>
-          <Press {...selection} />
-          <Architecture {...selection} />
-          <Results />
-        </article>
+              <a className="next-section" href={'#' + sections[1][0]} aria-label={tr('Next section')}>
+                <Icon name="down" />
+              </a>
+            </div>
+            <nav className="chapters" id="chapters" aria-label={tr('Article contents')}>
+              {sections.map(([key, label]) => (
+                <Fragment key={key}>
+                  <a href={'#' + key} aria-current={key === sections[0][0] ? 'location' : undefined}>
+                    {tr(label)}
+                  </a>
+                  {subsections[key]?.map(([id, title]) => (
+                    <a className="subchapter" href={'#' + id} key={id}>
+                      {tr(title)}
+                    </a>
+                  ))}
+                </Fragment>
+              ))}
+            </nav>
+          </aside>
+          <article>
+            <ReaderHeader model={page === 'model'} />
+            {children}
+          </article>
+        </div>
+      )}
+      <div className="publication-body footer-body" lang="en" translate="no">
+        <PageFooter />
       </div>
     </>
   );

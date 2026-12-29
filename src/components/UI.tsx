@@ -1,17 +1,38 @@
+import { useTranslation } from '../lib/language';
 import { useLayoutEffect, useState, useRef, type ReactNode, type PointerEvent } from 'react';
 import * as Toggle from '@radix-ui/react-toggle-group';
 import * as Dialog from '@radix-ui/react-dialog';
+import { labelProps } from './ChartHelp';
 import { clamp } from '../lib/metrics';
+
+// Rows can wrap in translation. Measure only when crossing a row boundary,
+// never on each pointer sample inside a chart.
+export function trackRow(event: PointerEvent<HTMLButtonElement>) {
+  if (event.pointerType !== 'mouse') return;
+  const row = event.currentTarget;
+  const track = row.parentElement!;
+  if (row.offsetParent !== track) return;
+  const from = event.relatedTarget;
+  const within = from instanceof Element && from.closest('button')?.parentElement === track;
+  const top = row.offsetTop;
+  const height = row.offsetHeight;
+  // Enter at the hovered row. Only slide when moving between siblings.
+  track.style.setProperty('--row-travel', within ? '190ms' : '0ms');
+  track.style.setProperty('--row-top', top + 'px');
+  track.style.setProperty('--row-height', height + 'px');
+}
 
 export function Icon({
   name,
 }: {
-  name: 'arrow' | 'down' | 'close' | 'play' | 'pause' | 'copy' | 'download' | 'data' | 'open' | 'up';
+  name:
+    'arrow' | 'down' | 'close' | 'play' | 'pause' | 'copy' | 'download' | 'data' | 'open' | 'up' | 'person';
 }) {
   const paths = {
     down: 'M12 3v18m-8-8 8 8 8-8',
     up: 'M12 21V3m-8 8 8-8 8 8',
     arrow: 'M3 12h18m-7-7 7 7-7 7',
+    person: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4.5 21v-1a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v1',
     close: 'M5 5l14 14M5 19 19 5',
     play: 'M6 3v18l14-9Z',
     pause: 'M7 4v16M17 4v16',
@@ -29,17 +50,20 @@ export function Icon({
 export function Choice({
   label,
   options,
+  descriptions,
   index,
   set,
 }: {
   label: string;
   options: string[];
+  descriptions?: string[];
   index: number;
   set: (i: number) => void;
 }) {
+  const { tr, zh } = useTranslation();
   return (
     <Toggle.Root
-      aria-label={label}
+      aria-label={tr(label)}
       className="choice"
       type="single"
       value={String(index)}
@@ -48,8 +72,8 @@ export function Choice({
       }}
     >
       {options.map((v, i) => (
-        <Toggle.Item key={v} value={String(i)}>
-          {v}
+        <Toggle.Item key={v} value={String(i)} {...labelProps(v, zh, descriptions?.[i])}>
+          {tr(String(v))}
         </Toggle.Item>
       ))}
     </Toggle.Root>
@@ -66,29 +90,24 @@ export function Chapter({
   intro: ReactNode;
   children: ReactNode;
 }) {
+  const { tr } = useTranslation();
   return (
     <section className="chapter" id={id} aria-labelledby={id + '-title'}>
-      <h2 id={id + '-title'}>{title}</h2>
+      <h2 id={id + '-title'}>{tr(title)}</h2>
       <p className="dek">{intro}</p>
       {children}
     </section>
   );
 }
 
-export function Caption({ children, source }: { children: ReactNode; source: string }) {
-  return (
-    <figcaption>
-      <strong>{source}</strong> {children}
-    </figcaption>
-  );
-}
 export function Legend({ labels, colors }: { labels: string[]; colors: string[] }) {
+  const { tr } = useTranslation();
   return (
     <div className="legend">
       {labels.map((name, i) => (
         <span key={name}>
           <i style={{ background: colors[i] }} />
-          {name}
+          {tr(name)}
         </span>
       ))}
     </div>
@@ -170,6 +189,7 @@ type TableProps = { title: string; headers: string[]; rows: (string | number)[][
 // A narrow viewport keeps the identifier pinned. Name the first hidden
 // column on either side, and let a reader pan without needing a swipe.
 function Measurements({ title, headers, rows }: TableProps) {
+  const { tr } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const [edges, show] = useState({ left: '', right: '' });
   useLayoutEffect(() => {
@@ -212,33 +232,35 @@ function Measurements({ title, headers, rows }: TableProps) {
   return (
     <>
       {(edges.left || edges.right) && (
-        <div className="column-nav" role="group" aria-label="Scroll across the data table">
+        <div className="column-nav" role="group" aria-label={tr('Scroll across the data table')}>
           <button
             disabled={!edges.left}
             onClick={() => scroll(-1)}
-            aria-label={edges.left ? 'Show ' + edges.left : 'Start of table'}
+            aria-label={edges.left ? tr('Show') + ' ' + edges.left : tr('Start of table')}
           >
             <Icon name="arrow" />
             <span>{edges.left}</span>
           </button>
-          <span>{headers.length} columns</span>
+          <span>
+            {headers.length} {tr('columns')}
+          </span>
           <button
             disabled={!edges.right}
             onClick={() => scroll(1)}
-            aria-label={edges.right ? 'Show ' + edges.right : 'End of table'}
+            aria-label={edges.right ? tr('Show') + ' ' + edges.right : tr('End of table')}
           >
             <span>{edges.right}</span>
             <Icon name="arrow" />
           </button>
         </div>
       )}
-      <div ref={ref} className="sheet-body" role="region" aria-label={title} tabIndex={0}>
+      <div ref={ref} className="sheet-body" role="region" aria-label={tr(title)} tabIndex={0}>
         <table>
           <thead>
             <tr>
               {headers.map((h) => (
                 <th scope="col" key={h}>
-                  {h}
+                  {tr(h)}
                 </th>
               ))}
             </tr>
@@ -249,10 +271,10 @@ function Measurements({ title, headers, rows }: TableProps) {
                 {row.map((v, k) =>
                   k === 0 ? (
                     <th key={k} scope="row">
-                      {v}
+                      {tr(String(v))}
                     </th>
                   ) : (
-                    <td key={k}>{v}</td>
+                    <td key={k}>{tr(String(v))}</td>
                   ),
                 )}
               </tr>
@@ -277,10 +299,13 @@ export function DataSheet({
   children: ReactNode;
   source: string;
 }) {
+  const { tr } = useTranslation();
+  if (import.meta.env.PUBLIC_SHOW_DATA !== 'true') return null;
+
   function download() {
     // Only the visible table is exported. Values come from the shipped figure data.
     const cell = (value: string | number) => {
-      let s = String(value).replaceAll('−', '-');
+      let s = tr(String(value)).replaceAll('−', '-');
       if (/^[+=@-]/.test(s) && !Number.isFinite(Number(s))) s = "'" + s;
       return '"' + s.replaceAll('"', '""') + '"';
     };
@@ -292,7 +317,7 @@ export function DataSheet({
       'hila-' +
       title
         .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-')
         .replace(/-+$/, '') +
       '.csv';
     a.click();
@@ -303,24 +328,26 @@ export function DataSheet({
     <Dialog.Root>
       <Dialog.Trigger className="text-link">
         <Icon name="data" />
-        View data
+        {tr('View data')}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="veil" />
         <Dialog.Content className="sheet">
           <div className="pair">
-            <Dialog.Title>{title}</Dialog.Title>
-            <Dialog.Close className="circle" aria-label="Close data">
+            <Dialog.Title>{tr(title)}</Dialog.Title>
+            <Dialog.Close className="circle" aria-label={tr('Close data')}>
               <Icon name="close" />
             </Dialog.Close>
           </div>
           <Dialog.Description>{children}</Dialog.Description>
           <Measurements title={title} headers={headers} rows={rows} />
           <div className="sheet-actions pair">
-            <p className="source">Source · {source}</p>
+            <p className="source">
+              {tr('Source')} {tr(source)}
+            </p>
             <button className="text-link" onClick={download}>
               <Icon name="download" />
-              Download CSV
+              {tr('Download CSV')}
             </button>
           </div>
         </Dialog.Content>
@@ -341,10 +368,11 @@ export function Range({
   change: (i: number) => void;
   text?: string;
 }) {
+  const { tr } = useTranslation();
   return (
     <input
       type="range"
-      aria-label={label}
+      aria-label={tr(label)}
       aria-valuetext={text}
       min="0"
       max={n - 1}

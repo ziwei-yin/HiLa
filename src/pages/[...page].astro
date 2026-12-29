@@ -1,0 +1,139 @@
+---
+import dmSans from '../../public/fonts/dm-sans-latin-wght-normal.woff2?inline';
+import Cover from '../components/Cover.astro';
+import ReaderTuner from '../components/ReaderTuner.astro';
+import StaticArticle from '../components/StaticArticle';
+import '../styles/site.css';
+import '../styles/cover.css';
+import '../styles/plots.css';
+import '../styles/analysis.css';
+import '../styles/method.css';
+import '../styles/typing.css';
+import '../styles/preferences.css';
+import '../styles/reader.css';
+import '../styles/press.css';
+import '../styles/comparisons.css';
+import '../styles/participant-wheel.css';
+import { paletteStyles } from '../lib/chartPalette';
+import { backgroundDefaults, backgroundStyles } from '../lib/pageBackground';
+import { coverLabels, sections, type Page } from '../lib/pages';
+
+export function getStaticPaths() {
+  return (Object.keys(sections) as Page[]).flatMap(page =>
+    [false, true].map(zh => ({
+      params: { page: [zh && 'zh', page !== 'home' && page].filter(Boolean).join('/') || undefined },
+      props: { page, zh },
+    })),
+  );
+}
+const { page, zh } = Astro.props;
+const showTuner = import.meta.env.DEV && import.meta.env.PUBLIC_SHOW_TUNER === 'true';
+const lang = zh ? 'zh-CN' : 'en';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const path = page === 'home' ? '' : page + '/';
+const english = base + path;
+const chinese = base + 'zh/' + path;
+const pageTitle = page === 'model' ? 'Model & Results' : 'Analysis';
+const title = page === 'home'
+  ? 'Hierarchical Latent Factorization for Non-invasive Sequential Motor Decoding'
+  : zh ? coverLabels[pageTitle] : pageTitle;
+---
+
+<!doctype html>
+<html lang={lang} data-en={english} data-zh={chinese}>
+  <head>
+    <meta charset="utf-8" />
+    <script is:inline>
+      try {
+        const root = document.documentElement;
+        if (localStorage.getItem('hila-theme') === 'dark') root.dataset.theme = 'dark';
+        // Old links and bookmarks use the English path. All subsequent
+        // navigation stays within the selected language's static directory.
+        if (location.protocol !== 'file:' && root.lang === 'en' && localStorage.getItem('hila-language') === 'zh-CN') {
+          location.replace(root.dataset.zh + location.search + location.hash);
+          root.hidden = true;
+          window.addEventListener('pageshow', () => { root.hidden = false; });
+        }
+      } catch { /* Preferences still work for this visit when storage is blocked. */ }
+    </script>
+    {page !== 'home' && !zh && <link rel="preload" href={base + 'fonts/source-serif-4-latin-wght-normal.woff2'} as="font" type="font/woff2" crossorigin />}
+    <link rel="preload" href={base + 'fonts/ibm-plex-mono-latin-500-normal.woff2'} as="font" type="font/woff2" crossorigin />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content={zh
+        ? 'HiLa 利用脑磁图信号解码手指敲击和打字动作。通过交互图表比较不同训练条件下的解码结果，了解模型如何适应新参与者，以及各分支保留了哪些信息。'
+        : 'HiLa decodes finger taps and keystrokes from MEG signals. Compare training conditions, examine how the model adapts to new participants and explore what each branch represents.'}
+    />
+    <title>HiLa — {title}</title>
+    <script is:inline type="speculationrules">
+      {"prefetch":[{"source":"document","where":{"selector_matches":".section-links a:not([aria-current])"},"eagerness":"moderate"}]}
+    </script>
+    <link rel="icon" href={base + 'mark.svg'} />
+    <style is:inline set:html={paletteStyles(showTuner)} />
+    {showTuner && <>
+      <script define:vars={{ backgroundDefaults }}>
+        const root = document.documentElement;
+        for (const [mode, initial] of Object.entries(backgroundDefaults)) {
+          let value = initial;
+          try { value = localStorage.getItem('hila-bg-' + mode) || initial; } catch { /* Session only */ }
+          root.setAttribute('data-bg-' + mode, value);
+        }
+        // Keep the first layout in sync with the dev panel, which loads after the article.
+        try {
+          const layout = matchMedia('(max-width: 760px)').matches ? 'mobile'
+            : matchMedia('(max-width: 1000px)').matches ? 'tablet' : 'desktop';
+          const profiles = JSON.parse(localStorage.getItem('hila-reader-tuning-v1') || '{}');
+          const profile = profiles[root.lang + '/' + layout] || {};
+          for (const [key, value] of Object.entries(profile)) {
+            if (!key.startsWith('--reader-') || !Number.isFinite(value)) continue;
+            const unit = key === '--reader-text-width' ? (root.lang === 'zh-CN' ? 'em' : 'ch')
+              : key === '--reader-leading' ? '' : 'px';
+            root.style.setProperty(key, value + unit);
+          }
+        } catch { /* The stylesheet provides the defaults. */ }
+      </script>
+      <style is:inline set:html={backgroundStyles()} />
+    </>}
+    <style
+      is:inline
+      set:html={`
+      @font-face{font-family:'DM Sans';font-style:normal;font-weight:100 1000;font-display:optional;src:url('${dmSans}') format('woff2')}
+      @font-face{font-family:'Source Serif 4';font-style:normal;font-weight:200 900;font-display:optional;src:url('${base}fonts/source-serif-4-latin-wght-normal.woff2') format('woff2')}
+      /* DM Sans lacks tabular figures in the bundled subset. Reuse Plex for chart digits. */
+      @font-face{font-family:'Plex Figures';font-weight:100 1000;font-display:optional;unicode-range:U+0030-0039;src:url('${base}fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2')}
+      @font-face{font-family:Plex;font-weight:500;font-display:optional;src:url('${base}fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2')}
+    `}
+    ></style>
+    <script is:inline>
+      // Decode the embedded heading face before layout, without a network wait.
+      document.fonts.load('500 16px "DM Sans"').catch(() => {});
+    </script>
+  </head>
+  <body id="home" data-page={page} data-language={lang}>
+    <Cover base={base} page={page} zh={zh} />
+    <main id="article">
+      <StaticArticle page={page} zh={zh} />
+    </main>
+    {showTuner && <ReaderTuner home={page === 'home'} />}
+    <script>
+      // The linked article uses a shared React root, including in dev.
+      import '@vitejs/plugin-react/preamble';
+      import '../lib/field';
+      import '../lib/preferences';
+      import '../lib/navigation';
+      import type { Page } from '../lib/pages';
+      const page = document.body.dataset.page as Page;
+      const loaders = {
+        home: () => import('../components/HomePage'),
+        model: () => import('../components/ModelPage'),
+        analysis: () => import('../components/AnalysisPage'),
+      };
+      // Fetch React and this page's chart data in parallel.
+      void Promise.all([import('../lib/interactive'), loaders[page]()]).then(
+        ([{ hydrate }, { default: Content }]) => hydrate(page, Content),
+      );
+      if (import.meta.env.DEV && document.getElementById('reader-tuner')) void import('../lib/reader-tuner');
+    </script>
+  </body>
+</html>

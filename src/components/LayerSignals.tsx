@@ -1,15 +1,17 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useChartColors } from '../lib/useChartColors';
+import { Term, labelProps } from './ChartHelp';
+import { useTranslation } from '../lib/language';
+import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react';
 import layers from '../data/layers.json';
 import orders from '../data/press.json';
-import { clamp, fingers, ids, signed } from '../lib/metrics';
+import { clamp, fingers, heads, ids, signed, series as shades } from '../lib/metrics';
 import { DataSheet, Grid, Range, pointerX, useWidth } from './UI';
-import { IndexControl } from './Distribution';
 
-const shades = ['#214fb9', '#8c4cb2', '#067462', '#b13f14', '#1b2848'];
 const samples = ids(50);
 const times = ids(25);
 type Focus = { seq: number; pos: number; pick: (i: number) => void };
 export function LayerTrace({ seq, pos, pick, filtered = false }: Focus & { filtered?: boolean }) {
+  const { tr, zh } = useTranslation();
   const [ref, w, plotSize] = useWidth(440);
   const [idx, move] = useState(24),
     [filter, tune] = useState(4);
@@ -29,23 +31,30 @@ export function LayerTrace({ seq, pos, pick, filtered = false }: Focus & { filte
   return (
     <div className="plot activation" ref={ref}>
       <div className="pair">
-        <b>{title} · RMS</b>
+        <b>
+          {tr(title)} <Term name="RMS">{tr('(RMS)')}</Term>
+        </b>
         <DataSheet
-          title={title + ' · RMS'}
+          title={tr(title) + ' ' + tr('(RMS)')}
           headers={['Time (ms)', ...labels]}
           rows={samples.map((i) => [i * 10, ...rows.map((r) => point(r[i]))])}
-          source="Tapping checkpoint · Press-aligned aggregates"
+          source="Tapping checkpoint. Press-aligned aggregates"
         >
           {filtered
-            ? 'Root mean square (RMS) across 288 filter outputs for each kernel.'
-            : 'Root mean square (RMS) across 96 mixed channels for each of the five successive presses.'}{' '}
-          Each window begins at 0 ms. Values average trials within each participant, then participants.
+            ? tr('Root mean square (RMS) across 288 filter outputs for each kernel.')
+            : tr(
+                'Root mean square (RMS) across 96 mixed channels for each of the five successive presses.',
+              )}{' '}
+          {tr(
+            'Time is relative to the start of each window. We averaged trials within each participant, then averaged across participants.',
+          )}
         </DataSheet>
       </div>
       <svg
         {...plotSize(bottom + 29)}
-        aria-label={title + ' for each of 50 samples within the aligned window.'}
+        aria-label={zh ? `对齐窗口内 50 个采样点的${tr(title)}` : `${title} for each of 50 samples within the aligned window.`}
         className="scrub"
+        data-plot="trace"
         role="img"
         onPointerMove={(e) => {
           if (e.pointerType === 'mouse' || e.buttons) move(Math.round(pointerX(e, left, right) * 49));
@@ -59,36 +68,39 @@ export function LayerTrace({ seq, pos, pick, filtered = false }: Focus & { filte
             {i === 49 ? ' ms' : ''}
           </text>
         ))}
-        {ids(5)
-          .sort((a, b) => Number(a === active) - Number(b === active))
-          .map((i) => (
-            <polyline
-              key={i}
-              stroke={shades[i]}
-              strokeOpacity={i === active ? 1 : 0.38}
-              strokeWidth={i === active ? 2.8 : 1.5}
-              points={rows[i].map((v, t) => x(t) + ',' + y(v)).join(' ')}
-              strokeLinejoin="round"
-              fill="none"
-            />
-          ))}
-        <line x1={x(idx)} x2={x(idx)} y1={8} y2={bottom} stroke="#4c5c75" strokeDasharray="3 3" />
-        {rows.map((v, i) => (
-          <circle
-            key={i}
-            cx={x(idx)}
-            cy={y(v[idx])}
-            r={i === active ? 5 : 3}
-            fill={shades[i]}
-            stroke="white"
-            strokeWidth={1.3}
-          />
-        ))}
+        <g className="plot-traces">
+          {ids(5)
+            .sort((a, b) => Number(a === active) - Number(b === active))
+            .map((i) => (
+              <polyline
+                key={i}
+                stroke={shades[i]}
+                strokeOpacity={i === active ? 1 : 0.38}
+                strokeWidth={i === active ? 2.8 : 1.5}
+                points={rows[i].map((v, t) => x(t) + ',' + y(v)).join(' ')}
+                strokeLinejoin="round"
+                fill="none"
+              />
+            ))}
+          <g className="trace-cursor" transform={`translate(${x(idx)} 0)`}>
+            <line y1={8} y2={bottom} stroke="var(--soft, #4c5c75)" strokeDasharray="3 3" />
+            {rows.map((v, i) => (
+              <circle
+                key={i}
+                cy={y(v[idx])}
+                r={i === active ? 5 : 3}
+                fill={shades[i]}
+                stroke="white"
+                strokeWidth={1.3}
+              />
+            ))}
+          </g>
+        </g>
       </svg>
       <div
         className="layer-keys"
         role="group"
-        aria-label={filtered ? 'Temporal kernels' : 'Aligned presses'}
+        aria-label={filtered ? tr('Temporal kernels') : tr('Aligned presses')}
       >
         {labels.map((label, i) => (
           <button
@@ -97,39 +109,50 @@ export function LayerTrace({ seq, pos, pick, filtered = false }: Focus & { filte
             style={{ color: shades[i] }}
             onClick={() => (filtered ? tune(i) : pick(group.order[i]))}
           >
-            <strong>{label}</strong>
+            <strong>{tr(label)}</strong>
             <small>{rows[i][idx].toFixed(filtered ? 3 : 4)}</small>
           </button>
         ))}
       </div>
       <div className="layer-time">
-        <Range label={title + ' sample'} n={50} value={idx} change={move} text={idx * 10 + ' ms'} />
+        <Range
+          label={tr(title) + (zh ? '采样点' : ' sample')}
+          n={50}
+          value={idx}
+          change={move}
+          text={idx * 10 + ' ms'}
+        />
         <span>{idx * 10} ms</span>
       </div>
     </div>
   );
 }
 export function Pooling({ seq, pos }: Omit<Focus, 'pick'>) {
+  const { tr } = useTranslation();
   const scores = layers.orders[seq].pool[pos];
   const all = scores.flat(2);
   return (
     <details className="pooling">
-      <summary>How much weight does each token receive?</summary>
+      <summary>{tr('Pooling weights by token')}</summary>
       <p>
-        The two pooling heads assign each of the 15 tokens a weight at each step. For this press the average
-        weights range from {(Math.min(...all) * 100).toFixed(4)}% to {(Math.max(...all) * 100).toFixed(4)}%,
-        close to the uniform weight of 6.6667%.
+        {tr(
+          'At each time step, each of the two pooling heads assigns weights to 15 tokens. For the selected tap, the mean weights range from',
+        )}{' '}
+        {(Math.min(...all) * 100).toFixed(4)}
+        {tr('% to')} {(Math.max(...all) * 100).toFixed(4)}
+        {tr('%, close to the uniform value of 6.6667%.')}
       </p>
       <DataSheet
         title="Pooling weights (%)"
-        headers={['Head', 'Token', ...times.map((n) => 'Step ' + (n + 1))]}
+        headers={['Head', 'Token', ...times.map((n) => tr('Step') + ' ' + (n + 1))]}
         rows={scores.flatMap((x, k) =>
           x.map((vals, j) => [k + 1, j + 1, ...vals.map((v) => (v * 100).toFixed(4))]),
         )}
-        source="Tapping checkpoint · Softmax over tokens"
+        source="Tapping checkpoint. Softmax over tokens"
       >
-        Two learned summaries pool 15 token vectors at each of the 25 steps. The table contains group means
-        for the selected order and press.
+        {tr(
+          'At each of the 25 time steps, two pooling heads compute weighted averages of 15 token vectors. The table shows group means for the selected order and tap.',
+        )}
       </DataSheet>
     </details>
   );
@@ -138,116 +161,188 @@ export function Pooling({ seq, pos }: Omit<Focus, 'pick'>) {
 const segments = ['Sequence', 'Position', 'Finger'];
 const sizes = [29, 19, 48];
 const segment = (n: number) => (n < 29 ? 0 : n < 48 ? 1 : 2);
-const swatch = (v: number) => {
-  const t = Math.abs(v) / 0.2;
-  const from = [248, 248, 246],
-    to = v < 0 ? [20, 62, 197] : [195, 65, 20];
-  return 'rgb(' + from.map((a, i) => Math.round(a + (to[i] - a) * t)).join(',') + ')';
-};
-export function Latent({ seq, pos }: Omit<Focus, 'pick'>) {
-  const [step, jump] = useState(12),
-    [index, pick] = useState(52);
+const offset = [0, 29, 48];
+const midpoint = (i: number) => offset[i] + Math.floor(sizes[i] / 2);
+// The checkpoint stores sequence, position, finger, unlike the score tabs.
+export const branchFeature = (metric: number) => midpoint(segments.indexOf(heads[metric]));
+export const featureMetric = (index: number) => heads.indexOf(segments[segment(index)]);
+
+export function Latent({ seq, pos, index, pick }: Focus & { index: number }) {
+  const { tr, zh } = useTranslation();
+  const color = useChartColors('signed');
+  const [step, jump] = useState(12);
+  const [inspecting, inspect] = useState(false);
   const grid = useRef<HTMLCanvasElement>(null);
   const frame = layers.orders[seq].mu[pos];
   const segmentId = segment(index);
   const group = orders[seq];
   const finger = group.order[pos];
   const p = group.aligned[pos][5];
-  const offset = [0, 29, 48];
+  const positionProbability = p[1][pos + 1].toFixed(2) + '%';
+  const fingerProbability = p[0][finger].toFixed(2) + '%';
+  const fingerName = tr(fingers[finger]).toLowerCase();
   useLayoutEffect(() => {
     const ctx = grid.current!.getContext('2d')!;
     frame.forEach((v, j) =>
       v.forEach((z, t) => {
-        ctx.fillStyle = swatch(z);
+        ctx.fillStyle = color((z + 0.2) / 0.4).style.background;
         ctx.fillRect(j * 12, t * 16, 12, 16);
       }),
     );
-  }, [frame]);
-  function handle(x: number, y: number) {
+  }, [frame, color]);
+  const columns = frame.length;
+  const rows = times.length;
+  const x = (i: number) => ((i + 0.5) / columns) * 100 + '%';
+  const y = (i: number) => ((i + 0.5) / rows) * 100 + '%';
+  const featureLabel = tr('Feature') + ' ' + (index + 1);
+  const stepLabel = tr('Step') + ' ' + (step + 1);
+  const value = signed(frame[index][step], 5);
+  function selectCell(column: number, row: number) {
+    const next = clamp(column, 0, columns - 1);
+    if (next !== index) pick(next);
+    jump(clamp(row, 0, rows - 1));
+    inspect(true);
+  }
+  function handle(cx: number, cy: number) {
     const r = grid.current!.getBoundingClientRect();
-    pick(clamp(Math.floor(((x - r.left) / r.width) * 96), 0, 95));
-    jump(clamp(Math.floor(((y - r.top) / r.height) * 25), 0, 24));
+    selectCell(Math.floor(((cx - r.left) / r.width) * columns), Math.floor(((cy - r.top) / r.height) * rows));
+  }
+  function navigate(e: KeyboardEvent<HTMLCanvasElement>) {
+    const edge = e.ctrlKey || e.metaKey;
+    const target: Record<string, number[]> = {
+      ArrowLeft: [index - 1, step],
+      ArrowRight: [index + 1, step],
+      ArrowUp: [index, step - 1],
+      ArrowDown: [index, step + 1],
+      Home: [0, edge ? 0 : step],
+      End: [columns - 1, edge ? rows - 1 : step],
+    };
+    if (e.key === 'Escape') {
+      inspect(false);
+    } else if (target[e.key]) {
+      e.preventDefault();
+      selectCell(target[e.key][0], target[e.key][1]);
+    }
   }
   return (
     <div className="latent">
       <div className="pair">
-        <b>Posterior means · μ</b>
+        <b>
+          <Term name="Posterior means (μ)" />
+        </b>
         <DataSheet
           title="Latent means"
-          headers={['Feature', 'Branch', ...times.map((t) => 'Step ' + (t + 1))]}
+          headers={['Feature', 'Branch', ...times.map((t) => tr('Step') + ' ' + (t + 1))]}
           rows={frame.map((r, i) => [i + 1, segments[segment(i)], ...r.map((v) => signed(v, 6))])}
-          source="Tapping checkpoint · Variational latent means"
+          source="Tapping checkpoint. Variational latent means"
         >
-          Each column is one of 25 pooled time steps. Each row is one of 96 latent dimensions, in the
-          model’s feature order.
+          {tr(
+            'Rows follow the 96 latent dimensions in model order. Columns correspond to the 25 time steps after pooling.',
+          )}
         </DataSheet>
       </div>
-      <div className="latent-groups" role="group" aria-label="Latent branch">
-        {segments.map((name, i) => (
-          <button
-            key={name}
-            style={{ width: (sizes[i] / 96) * 100 + '%' }}
-            aria-pressed={segmentId === i}
-            onClick={() => pick(offset[i] + Math.floor(sizes[i] / 2))}
-          >
-            {name}
-            <span>{sizes[i]}</span>
-          </button>
-        ))}
-      </div>
-      <div className="latent-map">
-        <canvas
-          className="scrub"
-          aria-label="Twenty-five time steps from top to bottom and 96 latent features from left to right."
-          role="img"
-          width="1152"
-          height="400"
-          ref={grid}
-          onPointerMove={(e) => {
-            if (e.pointerType === 'mouse' || e.buttons) handle(e.clientX, e.clientY);
-          }}
-          onClick={(e) => handle(e.clientX, e.clientY)}
-        />
-        <i style={{ left: '30.2083%' }} />
-        <i style={{ left: '50%' }} />
-        <i
-          className="crosshair"
-          style={{ left: ((index + 0.5) / 96) * 100 + '%', top: ((step + 0.5) / 25) * 100 + '%' }}
-        />
+      <div className="latent-chart">
+        <span className="latent-label">{tr('Step')}</span>
+        <div className="latent-groups" role="group" aria-label={tr('Latent branch')}>
+          {segments.map((name, i) => (
+            <button
+              key={name}
+              style={{ width: (sizes[i] / columns) * 100 + '%' }}
+              aria-pressed={segmentId === i}
+              {...labelProps(name, zh)}
+              onClick={() => pick(midpoint(i))}
+            >
+              {tr(name)}
+              <span>{sizes[i]}</span>
+            </button>
+          ))}
+        </div>
+        <div className="latent-steps" aria-hidden="true">
+          {[1, 5, 10, 15, 20, 25].map((n) => (
+            <span key={n} style={{ top: y(n - 1) }}>
+              {n}
+            </span>
+          ))}
+        </div>
+        <div
+          className="latent-map"
+          data-plot="matrix"
+          role="grid"
+          aria-rowcount={rows}
+          aria-colcount={columns}
+          aria-label={tr(
+            'Twenty-five time steps from top to bottom and 96 latent features from left to right.',
+          )}
+        >
+          <div role="row" aria-rowindex={step + 1}>
+            <canvas
+              className="scrub"
+              role="gridcell"
+              aria-colindex={index + 1}
+              aria-label={[tr(segments[segmentId]), featureLabel, stepLabel, 'μ ' + value].join(zh ? '，' : ', ')}
+              tabIndex={0}
+              width="1152"
+              height="400"
+              ref={grid}
+              onPointerMove={(e) => {
+                if (e.pointerType === 'mouse' || e.buttons) handle(e.clientX, e.clientY);
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType === 'mouse') inspect(false);
+              }}
+              onClick={(e) => handle(e.clientX, e.clientY)}
+              onFocus={() => inspect(true)}
+              onBlur={() => inspect(false)}
+              onKeyDown={navigate}
+            />
+          </div>
+          {offset.slice(1).map((n) => (
+            <i key={n} style={{ left: (100 * n) / columns + '%' }} />
+          ))}
+          <i className="crosshair" style={{ left: x(index), top: y(step) }} />
+          {inspecting && (
+            <div
+              className="latent-tooltip"
+              role="tooltip"
+              style={{ left: `clamp(109px, ${x(index)}, 100% - 109px)`, top: y(step) }}
+              data-above={step >= rows / 2}
+            >
+              <span>{featureLabel}</span>
+              <span>{stepLabel}</span>
+              <b>μ {value}</b>
+            </div>
+          )}
+        </div>
+        <span className="latent-label">{tr('Feature')}</span>
+        <div className="latent-features" aria-hidden="true">
+          {[1, 16, 32, 48, 64, 80, 96].map((n) => (
+            <span key={n} style={{ left: x(n - 1) }}>
+              {n}
+            </span>
+          ))}
+        </div>
       </div>
       <div className="map-scale">
         <span>−0.2</span>
-        <div
-          style={{
-            background: 'linear-gradient(to right,' + swatch(-0.2) + ',#f8f8f6,' + swatch(0.2) + ')',
-          }}
-        />
+        <div style={{ background: 'var(--chart-signed)' }} />
         <span>+0.2</span>
       </div>
-      <div className="pair latent-controls">
-        <IndexControl
-          count={96}
-          index={index}
-          change={pick}
-          label="Feature"
-          format={(i) => String(i + 1)}
-        />
-        <IndexControl count={25} index={step} change={jump} label="Step" format={(i) => String(i + 1)} />
-        <b>{signed(frame[index][step], 5)}</b>
-      </div>
       <p className="figure-note">
-        {segments[segmentId]} branch.{' '}
-        {
-          [
-            'Sequence probabilities are omitted because this checkpoint uses a different context vocabulary from the paper.',
-            'Mean probability for position ' + (pos + 1) + ' is ' + p[1][pos + 1].toFixed(2) + '%.',
-            'Mean probability for ' +
-              fingers[finger].toLowerCase() +
-              ' is ' +
-              p[0][finger].toFixed(2) +
-              '%.',
-          ][segmentId]
-        }
+        {[
+          zh
+            ? '演示模型的序列类别与完整实验不同，因此不展示序列分支的预测概率。'
+            : 'Sequence probabilities are omitted because the demonstration model uses a different set of sequence classes.',
+          zh
+            ? `位置分支对“第 ${pos + 1} 次敲击”的平均预测概率为 ${positionProbability}。`
+            : `The position branch assigned a mean probability of ${positionProbability} to position ${pos + 1}.`,
+          zh
+            ? `手指分支对“${fingerName}”的平均预测概率为 ${fingerProbability}。`
+            : `The finger branch assigned a mean probability of ${fingerProbability} to the ${fingerName}${finger === 1 ? '' : ' finger'}.`,
+        ].map((note, i) => (
+          <span key={i} aria-hidden={i !== segmentId}>
+            {note}
+          </span>
+        ))}
       </p>
     </div>
   );

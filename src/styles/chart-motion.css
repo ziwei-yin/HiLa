@@ -1,0 +1,232 @@
+/* Interaction changes the selection immediately. Ease only its visual marks,
+   keeping hit targets and numerical readouts in the live data coordinate system. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  tbody tr,
+  :is(.class-detail, .signal-data, .fold-panel) :is(th, td),
+  .transcript span,
+  .rankings > div,
+  .dist-value {
+    transition: background-color var(--state-change), color var(--state-change),
+      box-shadow var(--state-change), border-color var(--state-change);
+  }
+  .rank-strip i,
+  .rankings b,
+  .sequence-strip span,
+  .info-grid button,
+  .objective-tables td a {
+    outline: 2px solid transparent;
+    transition: outline-color var(--pointer-follow), box-shadow var(--pointer-follow),
+      background-color var(--state-change), color var(--state-change);
+  }
+  .rankings b {
+    outline-width: 1px;
+    border-radius: 50%;
+  }
+  .rank-strip i {
+    outline-width: 1px;
+    outline-offset: 1px;
+  }
+  .dist-row circle:not(.point-cursor) {
+    transition: fill var(--state-change);
+  }
+  .activation polyline {
+    transition: stroke-width var(--state-change), stroke-opacity var(--state-change);
+  }
+  .curve .plot-traces circle {
+    transition: r var(--pointer-follow);
+  }
+  .box-set text {
+    transition: fill var(--state-change);
+  }
+  .mean-interval path {
+    transition: d var(--state-change);
+  }
+  .point-cursor {
+    transition: opacity var(--draw-fade, 0ms);
+  }
+  .radar-plot line {
+    transition: stroke var(--state-change);
+  }
+  .radar-plot g {
+    transition: opacity var(--state-change);
+  }
+  .radar-plot g path {
+    transition: d var(--state-change);
+  }
+  .radar-plot g rect {
+    transition: x var(--state-change), y var(--state-change);
+  }
+  .comparison-tip,
+  .latent-tooltip {
+    transition: opacity var(--pointer-follow);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .publication-body table:not([data-plot], .flow-grid table) tbody tr:where(:hover):not(.picked) {
+    background-color: color-mix(in srgb, var(--ink) 4%, transparent);
+  }
+}
+
+/* A new mouse sample retargets a running transition. Playback and touch
+   input keep direct control of the position. */
+@media screen and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* A single wash travels between rows. Selection and hover are independent. */
+  .row-track {
+    position: relative;
+  }
+  .row-track::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--row-height, 0px);
+    transform: translateY(var(--row-top, 0px));
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
+    box-shadow: inset 2px 0 color-mix(in srgb, var(--ink) 35%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--pointer-follow);
+  }
+  .row-track:has(> button:hover)::after {
+    opacity: 1;
+    transition: transform var(--row-travel, 0ms) var(--interaction-ease),
+      height var(--row-travel, 0ms) var(--interaction-ease),
+      opacity var(--pointer-follow);
+  }
+  svg:not([data-playing='true'], :active) .trace-cursor {
+    transition: transform var(--pointer-follow);
+  }
+  svg:not([data-playing='true'], :active) .trace-cursor circle {
+    transition: cy var(--pointer-follow), r var(--state-change);
+  }
+  .point-cursor {
+    transition: transform var(--pointer-follow), cx var(--pointer-follow), cy var(--pointer-follow),
+      d var(--pointer-follow), stroke var(--pointer-follow), opacity var(--draw-fade, 0ms);
+  }
+  .plot-traces > rect,
+  [data-plot='boxes'] > rect,
+  .letter-plot svg > rect {
+    transition: x var(--pointer-follow);
+  }
+  .latent-map:not(:active) :is(.crosshair, .latent-tooltip),
+  .comparison-tip {
+    transition: opacity var(--pointer-follow), top var(--pointer-follow), left var(--pointer-follow),
+      transform var(--pointer-follow);
+  }
+  .comparison-tip::after {
+    transition: left var(--pointer-follow);
+  }
+  .rankings i {
+    transition: width var(--pointer-follow);
+  }
+}
+
+/* Only draw the data layer. The scales, labels and interaction targets stay put.
+   Removing data-draw restores the static chart, including for print and keyboard use. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-draw='ready'] {
+    --draw-scale: 0;
+    --draw-cut: 100%;
+    --draw-radius: 0%;
+    --draw-inset: 50%;
+    --tile-size: 0.83;
+    --tile-ink: 0.24;
+  }
+  [data-draw='play'] {
+    --draw-time: 620ms;
+    --draw-delay: 40ms;
+    --draw-fade: var(--draw-time) ease calc(3 * var(--draw-delay));
+  }
+  [data-draw] {
+    --draw-ease: cubic-bezier(0.29, 0.13, 0.24, 1);
+  }
+
+  /* Reveal the real paths together, preserving the observed series' dash pattern. */
+  [data-draw] .plot-traces {
+    clip-path: inset(-6px var(--draw-cut, -6px) -6px -6px);
+    transition: clip-path calc(1.35 * var(--draw-time, 0ms)) cubic-bezier(0.28, 0.1, 0.24, 1);
+  }
+  [data-plot='radar'][data-draw] > g {
+    /* The radar viewBox already puts (0, 0) at its centre. */
+    transform-origin: 0 0;
+    transform: scale(var(--draw-scale, 1));
+    transition: transform calc(1.2 * var(--draw-time, 0ms)) var(--draw-ease);
+  }
+  [data-plot='radar'][data-draw] > g + g {
+    transition-delay: calc(2 * var(--draw-delay, 0ms));
+  }
+
+  /* Intervals open around their estimates, with a short stagger down the rows. */
+  [data-draw] .plot-interval,
+  [data-draw]:is(.delta, .residual svg) .mean-interval {
+    clip-path: inset(-6px var(--draw-inset, -6px)) fill-box;
+    transition: clip-path var(--draw-time, 0ms) var(--draw-ease) calc(var(--row, 0) * var(--draw-delay, 0ms));
+  }
+  [data-draw] .box-set > g {
+    transform-box: fill-box;
+    transform-origin: center;
+    scale: 1 var(--draw-scale, 1);
+    transition: scale var(--draw-time, 0ms) var(--draw-ease);
+  }
+  [data-draw] .box-set > .point-cursor,
+  [data-draw] .box-dots,
+  [data-plot='scatter'][data-draw] > .point-cursor {
+    opacity: var(--draw-scale, 1);
+  }
+  [data-draw] .box-dots {
+    transition: opacity var(--draw-fade, 0ms);
+  }
+  [data-draw] .scatter-mark circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(var(--draw-scale, 1));
+    transition: transform var(--draw-time, 0ms) var(--draw-ease);
+  }
+
+  /* The probability bars grow from zero. Stems and dots share the same baseline. */
+  [data-draw] .rankings i,
+  [data-draw] .stem-data,
+  [data-plot='ranks'][data-draw] {
+    transform-origin: left center;
+    transform: scaleX(var(--draw-scale, 1));
+    transition: transform var(--draw-time, 0ms) var(--draw-ease);
+  }
+  [data-draw] .rankings i {
+    transition: transform var(--draw-time, 0ms) var(--draw-ease), width var(--pointer-follow);
+  }
+  [data-draw] .stem-data,
+  [data-plot='ranks'][data-draw] {
+    transform-origin: bottom;
+    transform-box: fill-box;
+    transform: scaleY(var(--draw-scale, 1));
+  }
+
+  [data-draw] .stem-data {
+    transition-delay: calc(6 * var(--step) * var(--draw-delay, 0ms));
+  }
+
+  /* Keep numbers intact while tiles open in reading order. */
+  [data-plot='matrix'][data-draw] :is(td a, button) {
+    transform: scale(var(--tile-size, 1));
+    opacity: var(--tile-ink, 1);
+    transition:
+      transform var(--draw-time, 0ms) var(--draw-ease),
+      opacity var(--draw-time, 0ms) ease;
+    transition-delay: calc(var(--row, 0) * var(--draw-delay, 0ms) * 1.65);
+  }
+  .latent-map[data-draw] canvas {
+    clip-path: inset(0 0 var(--draw-cut, 0%));
+    transition: clip-path var(--draw-time, 0ms) var(--draw-ease);
+  }
+
+  [data-draw] :is(.cloud, .map-sensors, .scalar-field) {
+    clip-path: circle(var(--draw-radius, 72%) at center) fill-box;
+    transition: clip-path var(--draw-time, 0ms) var(--draw-ease);
+  }
+  [data-draw] .scalar-field {
+    clip-path: circle(var(--draw-radius, 48.9%));
+  }
+}

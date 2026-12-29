@@ -1,0 +1,455 @@
+/* Research chapters use a narrower text measure inside the full figure column. */
+.publication-body,
+.sheet,
+.sentence-explorer {
+  --chart-muted: color-mix(in srgb, var(--chart-fifth) 55%, var(--surface, white));
+  --chart-tint: color-mix(in srgb, var(--chart-primary) 10%, var(--surface, white));
+}
+.publication-body,
+.sheet {
+  --reading-face: 'Source Serif 4', Georgia, serif;
+  --measure: var(--reader-text-width, 72ch);
+  font-size: 0.94rem;
+}
+:is(.publication-body, .sheet):lang(zh-CN) {
+  --reading-face: 'DM Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --measure: var(--reader-text-width, 40em);
+}
+:root:not([data-theme='dark']) :is(.publication-body, .sheet) {
+  --ink: #131e36;
+  --text: #263550;
+  --muted: #53647b;
+  --line: #d2dae2;
+  --faint: #e8edf1;
+  --wash: #f5f8fa;
+  --tint: #e4f3f0;
+  --accent: #006d60;
+  --teal: #12776f;
+  --violet: #64508e;
+  --copper: #ad471c;
+}
+.publication-body {
+  width: min(94%, 1280px);
+  grid-template-columns: clamp(165px, 15vw, 202px) minmax(0, 1fr);
+  gap: clamp(36px, 4.7vw, 70px);
+}
+.site-nav nav {
+  width: min(94%, 1280px);
+}
+@media (min-width: 1001px) {
+  /* Match the two body fonts at about 804px with the default desktop sizes. */
+  .publication-body {
+    --measure: var(--reader-text-width, 93ch);
+  }
+  .publication-body:lang(zh-CN) {
+    --measure: var(--reader-text-width, 52em);
+  }
+  .publication-body aside {
+    padding-top: 46px;
+  }
+  .chapters {
+    padding: 0;
+    top: calc(var(--bar) + 46px);
+  }
+  .chapters a {
+    border-left: 1px solid var(--line);
+    font: 500 0.84rem/1.45 'DM Sans', sans-serif;
+    padding: 5px 0 5px 14px;
+    letter-spacing: 0;
+    color: var(--muted);
+  }
+  .chapters .subchapter {
+    font-size: 0.75rem;
+    font-weight: 450;
+    padding: 3px 0 5px 27px;
+  }
+  .chapters a:hover {
+    color: var(--accent);
+    border-color: currentColor;
+  }
+  .chapters a::before {
+    display: none;
+  }
+  .chapters a[aria-current] {
+    border-color: currentColor;
+    box-shadow: inset 1px 0;
+    font-weight: 590;
+    color: var(--accent);
+  }
+}
+@media (max-width: 1000px) {
+  .chapters .subchapter {
+    display: none;
+  }
+  .publication-body {
+    width: min(92%, 880px);
+  }
+}
+/* Anchor the engraving to the viewport edge, outside the reading gutter. */
+body:not([data-page='home']) #article {
+  position: relative;
+  isolation: isolate;
+}
+.reader-header {
+  padding: 39px 0 0;
+}
+.reader-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(38%, 480px);
+  height: auto;
+  opacity: 0.54;
+  mask-image: linear-gradient(100deg, transparent 24%, #000 81%);
+  pointer-events: none;
+  z-index: -1;
+}
+.reader-header h1 {
+  font:
+    640 var(--reader-title-size, 2.12rem)/1.18 'DM Sans',
+    sans-serif;
+  letter-spacing: -0.038em;
+  color: var(--ink);
+}
+.reader-header p {
+  margin-top: 12px;
+  max-width: min(69%, 61ch);
+  font-size: var(--reader-intro-size, 1.03rem);
+  line-height: 1.52;
+  font-weight: 460;
+  color: var(--text);
+  text-wrap: pretty;
+}
+.publication-body .chapter {
+  padding: 0;
+  border-bottom: 0;
+}
+.reader-header + .chapter {
+  margin-top: var(--reader-intro-gap, 48px);
+}
+.publication-body .chapter + .chapter {
+  margin-top: var(--reader-chapter-gap, 72px);
+  padding-top: 46px;
+  border-top: 1px solid var(--line);
+}
+.publication-body article {
+  padding-bottom: 72px;
+}
+.publication-body.footer-body footer {
+  --reader-heading-size: 1.16rem;
+  --reader-subheading-size: 1rem;
+  --reader-subsection-gap: 30px;
+  grid-column: 2;
+  min-width: 0;
+  max-width: 1120px;
+  border-top: 1px solid var(--line);
+  padding-top: 42px;
+}
+.publication-body.footer-body .chapter + .chapter {
+  margin-top: 40px;
+  padding-top: 32px;
+}
+.footer-body .snippet :is(.text-link, [role='status']) {
+  font-size: 12.5px;
+}
+.publication-body .footer-links {
+  margin-top: 40px;
+  border-top: 1px solid var(--line);
+  font-size: 0.82rem;
+}
+.publication-body .chapter > h2 {
+  font:
+    635 var(--reader-heading-size, 1.44rem)/1.28 'DM Sans',
+    sans-serif;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+.publication-body .chapter h3 {
+  font-size: var(--reader-subheading-size, 1.08rem);
+  line-height: 1.34;
+  font-weight: 615;
+  letter-spacing: -0.018em;
+  color: var(--ink);
+}
+.publication-body .chapter > h3 {
+  margin: var(--reader-subsection-gap, 46px) 0 9px;
+}
+.publication-body .chapter :is(.dek, .reading),
+.publication-body .chapter > p,
+.publication-body #key-rates > p,
+.publication-body .journey-plots p:not(.figure-note) {
+  font: 415 var(--reader-body-size, 0.96rem)/var(--reader-leading, 1.54) var(--reading-face);
+  max-width: var(--measure);
+  color: var(--text);
+  margin: var(--reader-paragraph-gap, 10px) 0 var(--reader-figure-gap, 20px);
+  text-wrap: pretty;
+}
+.publication-body .chapter :is(.dek, .reading) strong {
+  font-weight: 640;
+  color: var(--ink);
+}
+.publication-body .chapter .dek + figure {
+  margin-top: var(--reader-figure-gap, 22px);
+}
+.publication-body .chapter > figure + p.reading {
+  margin-block: var(--reader-figure-gap, 22px) 0;
+}
+.publication-body .chapter :is(figcaption, .figure-note, .source) {
+  font: 420 var(--reader-caption-size, 0.82rem)/1.53 var(--reading-face);
+  color: var(--muted);
+}
+.publication-body figcaption {
+  margin: 13px 0 0;
+  border: 0;
+  padding: 0;
+  max-width: 100ch;
+}
+.publication-body figcaption a {
+  color: var(--accent);
+}
+.publication-body figcaption strong {
+  font-weight: 620;
+  color: var(--text);
+}
+.publication-body:lang(zh-CN) :is(h1, h2, h3) {
+  letter-spacing: 0;
+}
+.publication-body:lang(zh-CN) .reader-header p {
+  font-size: var(--reader-intro-size, 1rem);
+  line-height: 1.72;
+  max-width: min(66%, 35em);
+}
+.publication-body:lang(zh-CN) .chapter :is(p, .dek) {
+  font-size: var(--reader-body-size, 0.91rem);
+  line-height: var(--reader-leading, 1.78);
+}
+.publication-body:lang(zh-CN) .chapter :is(figcaption, .figure-note) {
+  font-size: var(--reader-caption-size, 0.8rem);
+  line-height: 1.68;
+}
+.publication-body .tools {
+  margin-bottom: 17px;
+  padding: 14px 0 0;
+  border-top-color: var(--line);
+}
+.publication-body .choice {
+  border-color: var(--line);
+}
+.publication-body .choice button {
+  font-size: 0.76rem;
+  padding: 6px 12px;
+}
+.publication-body .choice button[data-state='on'] {
+  background: var(--chart-tint);
+  color: var(--chart-primary);
+  font-weight: 625;
+  box-shadow: inset 0 -2px currentColor;
+}
+.publication-body :is(.index, .pair, .legend, .text-link, .inspection, summary) {
+  font-size: 0.8rem;
+}
+.publication-body :is(.chapter select, .dist-row, .dist-value, .dist-q) {
+  font-size: 0.81rem;
+}
+.publication-body details {
+  margin-top: 10px;
+}
+.publication-body details p {
+  max-width: var(--measure);
+  font-family: var(--reading-face);
+}
+.publication-body .walkthrough {
+  margin-top: var(--reader-subsection-gap, 42px);
+}
+.publication-body .walkthrough > .tools {
+  padding: 0;
+  margin-bottom: 0;
+  border-top: 0;
+}
+.publication-body .stage-steps button {
+  font-size: 0.8rem;
+}
+.publication-body .journey-plots p:not(.figure-note) {
+  font-size: var(--reader-body-size, 0.89rem);
+}
+.publication-body .chosen-example {
+  margin-top: 14px;
+}
+.publication-body .ablation .tools {
+  margin-block: 0 12px;
+}
+.publication-body figure + figure {
+  margin-top: var(--reader-subsection-gap, 48px);
+}
+@media (max-width: 1000px) {
+  .reader-art {
+    top: 44px;
+  }
+  .reader-header {
+    padding-top: 30px;
+  }
+  .reader-header + .chapter {
+    margin-top: var(--reader-intro-gap, 36px);
+  }
+  .publication-body .chapter + .chapter {
+    margin-top: var(--reader-chapter-gap, 52px);
+    padding-top: 34px;
+  }
+}
+@media (max-width: 760px) {
+  .reader-header h1 {
+    font-size: var(--reader-title-size, 1.84rem);
+  }
+  .reader-header p,
+  .publication-body:lang(zh-CN) .reader-header p {
+    max-width: var(--measure);
+    font-size: var(--reader-intro-size, 1rem);
+  }
+  .reader-header .reader-art {
+    width: min(39%, 226px);
+    opacity: 0.35;
+    mask-image: linear-gradient(110deg, transparent 20%, #000 82%);
+  }
+  .reader-header + .chapter {
+    margin-top: var(--reader-intro-gap, 30px);
+  }
+  .publication-body .chapter > h2 {
+    font-size: var(--reader-heading-size, 1.36rem);
+  }
+  .publication-body .choice button {
+    padding: 8px;
+  }
+  .publication-body .stage-steps button {
+    font-size: 0.76rem;
+  }
+  .publication-body .tools {
+    gap: 10px;
+  }
+  .publication-body .legend {
+    font-size: 0.77rem;
+  }
+  .publication-body .chapter :is(.dist-row, .dist-value, .dist-q, .index, .index select) {
+    font-size: 0.78rem;
+  }
+}
+@media (max-width: 420px) {
+  .publication-body .choice button {
+    padding: 7px 6px;
+    font-size: 0.75rem;
+  }
+  .publication-body .stage-steps button {
+    font-size: 0.74rem;
+  }
+  .reader-header .reader-art {
+    width: 34%;
+  }
+}
+
+.score-scale {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 10px;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.score-scale i {
+  width: clamp(74px, 9vw, 120px);
+  height: 7px;
+  background: var(--chart-scale);
+}
+.score-scale strong {
+  font-weight: 530;
+  margin-left: 8px;
+}
+
+/* Shared row labels on wide screens, independent column groups on phones. */
+.objective-tables {
+  display: grid;
+  grid-template-columns: 4.25fr 3fr;
+  gap: 8px;
+}
+.objective-tables table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+}
+.objective-tables th {
+  font-size: 0.77rem;
+  font-weight: 530;
+  text-align: left;
+  padding: 5px 4px;
+}
+.objective-tables th[rowspan] {
+  width: 29.4%;
+  vertical-align: bottom;
+}
+.objective-tables th[colspan] {
+  color: var(--ink);
+  background: var(--wash);
+  padding-left: 10px;
+}
+.objective-tables th span {
+  font-weight: 440;
+  color: var(--text);
+}
+.objective-tables thead tr + tr th {
+  text-align: center;
+}
+.objective-tables thead .primary-metric {
+  background: color-mix(in srgb, var(--chart-primary) 14%, var(--surface, white));
+  color: var(--ink);
+  font-weight: 660;
+}
+.objective-tables td {
+  padding: 0;
+  border: none;
+  text-align: center;
+}
+.objective-tables td a {
+  display: block;
+  padding: 6px 0;
+  text-decoration: none;
+  line-height: 1.45;
+  font-size: 0.81rem;
+  font-weight: 475;
+}
+.objective-tables a span {
+  font-size: 0.74rem;
+}
+.objective-tables a strong {
+  font-weight: 790;
+}
+.objective-tables a:hover {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  position: relative;
+}
+@media (min-width: 801px) {
+  .objective-tables table + table :is(thead th[rowspan], tbody th) {
+    /* Each linked score also names its row, dataset and metric for screen readers. */
+    display: none;
+  }
+}
+@media (min-width: 801px) and (max-width: 1080px), (max-width: 535px) {
+  .objective-tables a span {
+    display: block;
+  }
+  .objective-tables th {
+    font-size: 0.74rem;
+    padding-inline: 2px;
+  }
+}
+@media (max-width: 800px) {
+  .objective-tables {
+    grid-template-columns: 100%;
+    gap: 22px;
+  }
+  .objective-tables th[rowspan] {
+    width: 25%;
+  }
+  .objective-tables th[colspan] {
+    padding-left: 6px;
+  }
+}

@@ -4,14 +4,14 @@ description: An interactive paper on sequential motor decoding.
 colors:
   blue: '#2148db'
   sky: '#eaf0ff'
-  copper: '#b44116'
-  target: '#6b7588'
-  shared: '#b14a1e'
-  split: '#2049d8'
-  finger: '#224bdc'
-  sequence: '#b94510'
-  position: '#00795c'
-  paper: '#f7f7f4'
+  copper: '#c33c24'
+  target: '#606d8c'
+  shared: '#c33c24'
+  split: '#2359c6'
+  finger: '#2359c6'
+  sequence: '#c33c24'
+  position: '#7c44b6'
+  paper: '#ffffff'
   white: '#ffffff'
   ink: '#11141c'
   text: '#303a4e'
@@ -154,7 +154,7 @@ components:
 
 **Creative North Star: "The annotated trace"**
 
-Fine strands cross the warm paper behind HiLa. Selecting a task isolates one layer of the drawing. The next view turns the same gesture into a comparison, tracing a finger between its two positions on a dark field.
+Fine strands cross the white background behind HiLa. Selecting a task isolates one layer of the drawing. The next view turns the same gesture into a comparison, tracing a finger between its two positions on a dark field.
 
 On the white article page, a reader can follow a mark across a plot to its exact value. Aligning the marks, numbers and labels on the same row keeps the evidence together as the selection changes.
 
@@ -166,30 +166,24 @@ On the white article page, a reader can follow a mark across a plot to its exact
 
 ## Colors
 
-Blue ties navigation to the active measurement. Each analytical comparison carries its own palette.
+The chapter index uses teal. Figures have their own palette, defined in [chartPalette.ts](src/lib/chartPalette.ts). The development panel previews colours without changing the site navigation. The paper images and t-SNE categories retain their source colours.
 
-### Primary
+### Numeric scales
 
-- **Action blue** (#2148db). Links, focus-adjacent controls, current chapters and the mean prediction trace.
-- **Selection blue** (#eaf0ff). Selected keys, table rows and the current mobile chapter.
+- The default heatmap runs from blue (#2752ad) through a near-white midpoint to red (#bc302a). Signed maps centre on zero. Each supervision column uses its own minimum and maximum. The keyboard uses a fixed 0–80% range.
+- Keep legends and plotted values on the same scale. Choose black or white text by the luminance of each cell. Thin lines and small labels use lighter variants on dark backgrounds.
 
-### Secondary
+### Series
 
-- **Observed copper** (#b44116). Observed labels in the press decoder.
-- **Target grey** (#6b7588). Target only in transfer comparisons.
-- **Shared rust** (#b14a1e). Shared model in transfer comparisons.
-- **Split blue** (#2049d8). Split model in transfer comparisons.
-
-### Tertiary
-
-- **Finger blue** (#224bdc). Finger output in sensor and loss analyses.
-- **Sequence orange** (#b94510). Sequence output in sensor and loss analyses.
-- **Position green** (#00795c). Position output in sensor and loss analyses.
+- **Predictions** use blue (#2359c6) and observed labels use vermilion (#c33c24) with dashes. The table uses the same colours on the selected row.
+- **Transfer** uses slate for target only, vermilion for shared and blue for split.
+- **Branch paths** use vermilion for the primary task, violet for position and cyan for context. Each path ends at its own selectable TCN label.
+- The sentence explorer uses Classic teal for the ranked strips, active key and probability plots. The class recall keyboard keeps the article heatmap scale.
+- **Rank strips** use three heights as well as three colours, so selecting a sentence and locating an error works without distinguishing hues.
 
 ### Neutral
 
-- **Warm paper** (#f7f7f4). Filament backdrop and masks behind cover text.
-- **Plot white** (#ffffff). Article, data sheets and unselected filament controls.
+- **White** (#ffffff). Cover, article, data sheets and unselected filament controls.
 - **Ink** (#11141c). Headings, the primary paper link and active choices.
 - **Slate** (#303a4e). Reading text and unselected choices.
 - **Graphite** (#586377). Captions, axis ticks and secondary labels.
@@ -224,7 +218,7 @@ Chapter padding scales from 48px to 92px. Figures start 25px below preceding con
 
 ## Elevation & Depth
 
-Plots sit directly on white. Thin rules distinguish adjacent rows. The sticky header uses translucent white and 20px of backdrop blur. A dark translucent veil (#0b102466) separates a data sheet from its source figure.
+The branch information and probe accuracy matrices use a light-to-dark sequential scale with numeric endpoints. Plots sit directly on white. Thin rules distinguish adjacent rows. The sticky header uses translucent white and 20px of backdrop blur. A dark translucent veil (#0b102466) separates a data sheet from its source figure.
 
 **Shadow vocabulary**
 
@@ -244,13 +238,15 @@ Keep the plotting area rectangular. A 1px rule separates tables, figure tools an
 
 **Chapter index.** A short grey rule precedes each link. The current rule grows from 12px to 24px and doubles in thickness. The current label gains weight and turns blue. The open mobile menu marks that chapter with a pale blue background.
 
-**Sequence and model.** A selected finger links the two rows of five positions. The model view pairs a sticky crop of the paper schematic with successive measurements. Three stage controls move the crop. The diagram viewer offers both original schematics at fitted or actual size.
+**Sequence and model.** A selected finger links the two rows of five positions. Selecting a module, a region of the paper diagram or a feature in the activation map updates the other views while preserving the selected press. The branch map displays the inputs to each temporal convolutional network. The diagram and its hit targets stay fixed as the selection frame moves between modules.
 
 **Figure tools.** A single-choice group places dark text on a pale track. Hover tints a segment and selection turns it ink with white text. The comparison mode uses a blue underline. A native select handles longer lists. Range inputs span their available width beside circular playback buttons. Text actions underline on hover and use muted text when disabled.
 
-**Measurements.** The legend pairs 10px dots with labels. A selected distribution row uses blue text on #f0f5ff. Keep the visible summary, statistical unit and source connected to the plot. The View data action opens a sheet with sticky headers, a sticky first column and a CSV download.
+**Measurements.** The legend pairs 10px dots with labels. A selected distribution row has a tinted fill and a solid leading rule. Summary plots use a 32px drawing area per row, with 40px for participant dots. Keep the visible summary, statistical unit and source connected to the plot. With `PUBLIC_SHOW_DATA=true`, the View data action opens a sheet with sticky headers, a sticky first column and a CSV download.
 
-**Keyboard and motion.** The default focus outline is 3px solid #2865f2 with a 3px offset. Cover links use a 4px outline. Reduced motion removes transitions, smooth scrolling, the pinned press stage and the animated schematic crop. The press stage also returns to normal flow at heights of 700px and below.
+**Keyboard and motion.** Keyboard focus uses underlined labels and stronger icon strokes. Outlines on charts mark selected data. The activation tabs move the underline and selection frame over 270ms. The plots slide up to 18px and fade in the direction of the change. Text and figures enter at 20% opacity. Their leading edges ease to full contrast over 28% of the viewport, capped at 380px. The lower rows follow in a soft gradient that recedes as the figure comes into view. The reveal follows scroll position in both directions. Keep the figure geometry fixed and shorten the travel near the footer. Reduced motion skips these effects, wheel transitions and smooth scrolling.
+
+**Chart entrances.** The axes and labels stay in place. Once the plotting area is visible, lines draw across time, radar profiles expand from the origin, and intervals open row by row. Each plot uses its own position, including stacked plots on phones. Reading a value ends the animation immediately. A new entrance requires scrolling the plot completely below the viewport first. Print and reduced motion show the final values directly.
 
 ## Do's and Don'ts
 
@@ -258,7 +254,7 @@ Keep the plotting area rectangular. A 1px rule separates tables, figure tools an
 
 - **Do** keep the five press columns equal when the viewport narrows.
 - **Do** move the distribution plot below its label and statistics at 640px and below.
-- **Do** retain a visible focus outline and keep selection legible when motion is reduced.
+- **Do** keep keyboard cues distinct from persistent data selections, including with reduced motion.
 
 ### Don't:
 

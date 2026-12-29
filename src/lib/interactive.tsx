@@ -1,6 +1,12 @@
 import { hydrateRoot } from 'react-dom/client';
 import Article from '../components/Article';
+import type { Page } from './pages';
 
-// Retain the server-rendered article when JS is slow. Its plots share the
-// selected press and condition, so hydrate the linked controls together.
-hydrateRoot(document.getElementById('article')!, <Article />);
+export function hydrate(page: Page, Content: React.ComponentType) {
+  hydrateRoot(
+    document.getElementById('article')!,
+    <Article page={page} zh={document.body.dataset.language === 'zh-CN'}>
+      <Content />
+    </Article>,
+  );
+}

@@ -1,0 +1,118 @@
+---
+import { chartPalettes } from '../lib/chartPalette';
+import { backgrounds, modes } from '../lib/pageBackground';
+
+interface Props { home: boolean }
+const { home } = Astro.props;
+
+// The last two fields locate the CSS default, including language and breakpoint overrides.
+const groups = [
+  {
+    id: 'size', en: 'Type', zh: '字号',
+    fields: [
+      ['title-size', 'Title', '页标题', 22, 54, 0.1, '.reader-header h1', 'font-size'],
+      ['intro-size', 'Intro', '导语', 12, 25, 0.1, '.reader-header p', 'font-size'],
+      ['heading-size', 'Heading', '章节标题', 15, 38, 0.1, '.chapter > h2', 'font-size'],
+      ['subheading-size', 'Subhead', '小标题', 12, 28, 0.1, '.chapter h3', 'font-size'],
+      ['body-size', 'Body', '正文', 11, 24, 0.1, '.chapter .dek', 'font-size'],
+      ['caption-size', 'Caption', '图注', 10, 20, 0.1, 'figcaption', 'font-size'],
+    ],
+  },
+  {
+    id: 'spacing', en: 'Spacing', zh: '间距',
+    fields: [
+      ['leading', 'Line height', '正文行高', 1, 2.4, 0.01, '.chapter .dek', 'line-height'],
+      ['text-width', 'Text width', '正文宽度', 20, 110, 1, '.chapter .dek', '--measure'],
+      ['intro-gap', 'After intro', '导语下方', 0, 100, 1, '.reader-header + .chapter', 'margin-top'],
+      ['paragraph-gap', 'Above text', '正文上方', 0, 48, 1, '.chapter .dek', 'margin-top'],
+      ['figure-gap', 'Figure gap', '图表上方', 0, 72, 1, '.dek + figure', 'margin-top'],
+      ['subsection-gap', 'Subsections', '小节之间', 4, 100, 1, '.walkthrough, .chapter > h3', 'margin-top'],
+      ['chapter-gap', 'Chapters', '章节之间', 8, 140, 1, '.chapter + .chapter', 'margin-top'],
+    ],
+  },
+] as const;
+---
+
+<div id="reader-tuner" hidden>
+  <button type="button" id="tuner-toggle" aria-controls="tuner-panel" aria-expanded="false">
+    <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M2 6h3m4 0h9M2 14h9m4 0h3" />
+      <circle cx="7" cy="6" r="2" />
+      <circle cx="13" cy="14" r="2" />
+    </svg>
+    <span lang="en">{home ? 'Background' : 'Typography'}</span><span lang="zh-CN">{home ? '背景调试' : '排版调试'}</span>
+    <span class="tuner-profile"></span>
+    <svg class="icon collapse-tuner" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" /></svg>
+  </button>
+  <div id="tuner-panel" hidden>
+    {!home && (
+      <>
+        <div class="tuner-groups">
+          {groups.map(({ id, en, zh }, i) => (
+            <button id={'tuner-' + id} aria-pressed={i === 0 ? 'true' : 'false'} aria-controls={'tuner-' + id + '-fields'}>
+              <span lang="en">{en}</span><span lang="zh-CN">{zh}</span>
+            </button>
+          ))}
+          <button id="tuner-color" aria-pressed="false" aria-controls="tuner-color-fields">
+            <span lang="en">Charts</span><span lang="zh-CN">图表</span>
+          </button>
+          <button id="tuner-background" aria-pressed="false" aria-controls="tuner-background-fields">
+            <span lang="en">Background</span><span lang="zh-CN">背景</span>
+          </button>
+        </div>
+        {groups.map(({ id, fields }, i) => (
+          <div id={'tuner-' + id + '-fields'} class="tuner-fields" hidden={i !== 0}>
+            {fields.map(([key, en, zh, min, max, step, selector, source]) => (
+              <div class="tuner-field">
+                <label for={'tuner-' + key}><span lang="en">{en}</span><span lang="zh-CN">{zh}</span></label>
+                <input id={'tuner-' + key} name={key} type="range" min={min} max={max} step={step}
+                       data-selector={selector} data-source={source} />
+                <button class="tuner-value"></button>
+              </div>
+            ))}
+          </div>
+        ))}
+        <div id="tuner-color-fields" class="tuner-fields" role="radiogroup" aria-labelledby="tuner-color" hidden>
+          {chartPalettes.map(({ id, en, zh, ramp, series, dark }) => (
+            <label class="tuner-palette">
+              <input type="radio" id={'tuner-palette-' + id} name="palette" value={id} />
+              <span lang="en">{en}</span><span lang="zh-CN">{zh}</span>
+              <span class="tuner-swatches" aria-hidden="true">
+                <span class="tuner-ramp" style={{ background: 'linear-gradient(to right,' + ramp.join(',') + ')' }}></span>
+                <span class="tuner-series">
+                  {series.map((color, i) => <span style={{ background: `light-dark(${color}, ${dark[i]})` }}></span>)}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </>
+    )}
+    <div id="tuner-background-fields" class="tuner-fields" hidden={!home}>
+      {modes.map((mode) => (
+        <div class={'tuner-bg-' + mode} role="radiogroup" aria-labelledby={home ? 'tuner-toggle' : 'tuner-background'}>
+          {backgrounds[mode].map(({ id, en, zh, hex }) => (
+            <label class="tuner-palette tuner-background">
+              <input type="radio" id={'tuner-bg-' + id} name={'bg-' + mode} value={id} />
+              <span class="tuner-chip" style={{ background: hex }}></span>
+              <span lang="en">{en}</span><span lang="zh-CN">{zh}</span>
+              <code>{hex}</code>
+            </label>
+          ))}
+          <label class="tuner-palette tuner-background">
+            <input type="radio" id={'tuner-bg-' + mode + '-original'} name={'bg-' + mode} value="original" />
+            <span class="tuner-chip original"></span>
+            <span lang="en">Original</span><span lang="zh-CN">原版</span>
+            <small lang="en">Per page</small><small lang="zh-CN">按页面</small>
+          </label>
+        </div>
+      ))}
+    </div>
+    <div class="tuner-actions">
+      <button id="tuner-reset"><span lang="en">Reset</span><span lang="zh-CN">恢复默认</span></button>
+      <button id="tuner-copy"><span lang="en">Copy settings</span><span lang="zh-CN">复制参数</span></button>
+    </div>
+    <span role="status"></span>
+    <textarea id="tuner-export" rows="3" readonly hidden></textarea>
+  </div>
+</div>

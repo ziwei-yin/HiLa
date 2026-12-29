@@ -1,11 +1,17 @@
-import { mean, sd, ids, clamp, prob } from '../lib/metrics';
-import { useWidth } from './UI';
+import type { CSSProperties } from 'react';
+import { useTranslation } from '../lib/language';
+import { mean, sd, ids, clamp } from '../lib/metrics';
+import { Significance, Term } from './ChartHelp';
+import { trackRow, useWidth } from './UI';
+
 type Props = {
   names: string[];
   rows: number[][];
   active: number;
-  point: number;
-  set: (row: number, index: number) => void;
+  point?: number;
+  set: (row: number) => void;
+  descriptions?: string[];
+  valueStyle?: (value: number) => CSSProperties;
   ticks: number[];
   unit: string;
   q?: (number | null)[];
@@ -17,14 +23,26 @@ type Props = {
   high?: number;
 };
 
+// A missing point selector requests only the mean and sample SD.
+export function Interval({ center, lower, upper }: { center: number; lower: number; upper: number }) {
+  return (
+    <g className="mean-interval" stroke="currentColor">
+      <path d={`M${lower} 0H${upper}M${lower} -4v8M${upper} -4v8`} strokeWidth="1.6" />
+      <path d={`M${center} -6l5 6-5 6-5-6z`} fill="currentColor" />
+    </g>
+  );
+}
+
 // The same horizontal scale is used on every row. Vertical jitter only avoids overlap.
-// Hit testing uses the actual drawn coordinates so overlapping dots remain selectable.
+// Hover compares decoder rows. Only the participant wheel changes the outlined dot.
 export function Distribution({
   names,
   rows,
   active,
   point,
   set,
+  descriptions,
+  valueStyle,
   ticks,
   unit,
   q,
@@ -35,96 +53,104 @@ export function Distribution({
   low,
   high,
 }: Props) {
+  const { tr } = useTranslation();
   const [ref, w, plotSize] = useWidth();
   const every = Math.max(1, Math.ceil((ticks.length - 1) / Math.max(1, Math.floor((w - 28) / 36))));
   const a = low ?? ticks[0],
     b = high ?? ticks[ticks.length - 1];
   const x = (n: number) => ((n - a) / (b - a)) * (w - 28) + 14;
+  const rowHeight = point === undefined ? 32 : 40;
   const dots = (values: number[]) => {
     const used: { x: number; y: number }[] = [];
-    const lanes = [0, 7, -7, 14, -14, 19, -19];
+    const lanes = [0, 6, -6, 12, -12, 15, -15];
     return values.map((val, i) => {
       const u = x(val);
       const v =
-        lanes.find((d) => used.every((p) => Math.hypot(p.x - u, p.y - d) > 6.9)) ?? (i % 2 ? 18 : -18);
+        lanes.find((d) => used.every((p) => Math.hypot(p.x - u, p.y - d) > 5.8)) ?? (i % 2 ? 14 : -14);
       used.push({ x: u, y: v });
-      return [u, v + 24];
+      return [u, v + rowHeight / 2];
     });
   };
   return (
-    <div className={'dist' + (q ? ' has-q' : '')}>
-      <div className="dist-compact-title">{unit}</div>
+    <div data-plot="intervals" className={'dist row-track' + (q ? ' has-q' : '')}>
+      <div className="dist-compact-title">{tr(unit)}</div>
       <div className="dist-head dist-grid">
-        <span>Condition</span>
-        <span>{unit}</span>
-        <span>{summary ? 'Reported ± SD' : 'Mean ± SD'}</span>
-        {q && <span>q</span>}
+        <span>{tr('Condition')}</span>
+        <span>{tr(unit)}</span>
+        <span>
+          <Term name="SD">{tr('Mean ± SD')}</Term>
+        </span>
+        {q && (
+          <span>
+            <Term name="Significance" />
+          </span>
+        )}
       </div>
       {rows.map((row, i) => {
         const m = summary?.[i] ?? mean(row),
           s = spread?.[i] ?? sd(row);
-        const coords = dots(row);
+        const coords = point === undefined ? [] : dots(row);
         return (
           <button
             key={names[i]}
             className="dist-grid dist-row"
+            style={{ '--row': i } as CSSProperties}
             aria-pressed={active === i}
-            onClick={() => set(i, point)}
+            aria-description={descriptions?.[i]}
+            onPointerEnter={(e) => {
+              trackRow(e);
+              if (point !== undefined && e.pointerType === 'mouse') set(i);
+            }}
+            onClick={() => set(i)}
           >
             <span className="row-title">
-              {names[i]}
-              {secondary && <small>{secondary[i]}</small>}
+              {tr(names[i])}
+              {secondary && <small>{tr(secondary[i])}</small>}
             </span>
-            <svg
-              {...plotSize(48)}
-              aria-hidden
-              onPointerMove={(e) => {
-                if (e.pointerType !== 'mouse') return;
-                const r = e.currentTarget.getBoundingClientRect();
-                const d = coords.map(([u, v]) => Math.hypot(e.clientX - r.left - u, e.clientY - r.top - v));
-                if (Math.min(...d) < 16) set(i, d.indexOf(Math.min(...d)));
-              }}
-              onClick={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                const d = coords.map(([u, v]) => Math.hypot(e.clientX - r.left - u, e.clientY - r.top - v));
-                set(i, d.indexOf(Math.min(...d)));
-                e.stopPropagation();
-              }}
-            >
+            <svg {...plotSize(rowHeight)} aria-hidden>
               {ticks.map((t) => (
-                <line key={t} x1={x(t)} x2={x(t)} y2="48" stroke={t === 0 ? '#99a8c4' : '#e1e6ee'} />
-              ))}
-              {coords.map(([u, v], j) => (
-                <circle
-                  key={j}
-                  cx={u}
-                  cy={v}
-                  r={row.length > 15 ? 3.4 : 4.1}
-                  fill={active === i ? '#5279ee' : '#8999b6'}
-                  fillOpacity=".65"
+                <line
+                  key={t}
+                  x1={x(t)}
+                  x2={x(t)}
+                  y2={rowHeight}
+                  stroke={t === 0 ? '#97a59f' : 'var(--faint)'}
                 />
               ))}
-              <path
-                d={'M' + x(clamp(m - s, a, b)) + ' 24H' + x(clamp(m + s, a, b))}
-                stroke="currentColor"
-                strokeWidth="2.1"
-              />
-              <path d={'M' + x(m) + ' 17l6 7-6 7-6-7z'} fill="currentColor" />
-              {coords[point] && (
-                <circle
-                  cx={coords[point][0]}
-                  cy={coords[point][1]}
-                  r={5}
-                  fill="#fff"
-                  stroke="var(--copper)"
-                  strokeWidth={2.25}
-                />
-              )}
+              <g className="plot-interval">
+                {coords.map(([u, v], j) => (
+                  <circle
+                    key={j}
+                    cx={u}
+                    cy={v}
+                    r={row.length > 15 ? 2.75 : 3.2}
+                    fill={active === i ? 'var(--chart-primary)' : 'var(--chart-fifth)'}
+                    fillOpacity=".65"
+                  />
+                ))}
+                <g transform={`translate(0 ${rowHeight / 2})`}>
+                  <Interval center={x(m)} lower={x(clamp(m - s, a, b))} upper={x(clamp(m + s, a, b))} />
+                </g>
+                {point !== undefined && coords[point] && (
+                  <circle
+                    className="point-cursor"
+                    cx={coords[point][0]}
+                    cy={coords[point][1]}
+                    r={4}
+                    fill="#fff"
+                    stroke="var(--chart-secondary)"
+                    strokeWidth={1.9}
+                  />
+                )}
+              </g>
             </svg>
-            <span className="dist-value">
-              {format(m)} <span>± {s.toFixed(2)}</span>
+            <span className="dist-value" style={valueStyle?.(m)}>
+              {format(m)}{' '}
+              <span>
+                ± <span className="score-sd">{s.toFixed(2)}</span>
+              </span>
             </span>
-            {q && <span className="dist-q">{prob(q[i])}</span>}
+            {q && <Significance value={q[i]} embedded className="dist-q" />}
           </button>
         );
       })}
@@ -158,13 +184,14 @@ export function IndexControl({
   label: string;
   format: (n: number) => string;
 }) {
+  const { tr } = useTranslation();
   return (
     <label className="index">
-      {label}
+      {tr(label)}
       <select value={index} onChange={(e) => change(+e.target.value)}>
         {ids(count).map((i) => (
           <option key={i} value={i}>
-            {format(i)}
+            {tr(format(i))}
           </option>
         ))}
       </select>

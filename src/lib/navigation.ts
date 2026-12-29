@@ -1,35 +1,67 @@
+import { sectionReveals } from './reveal';
+import { pageLink, sections, type Page } from './pages';
+
+const page = document.body.dataset.page as Page;
+// Preserve bookmarks from the original single-page site.
+function followLegacyLink() {
+  const id = location.hash.slice(1);
+  if (!id || document.getElementById(id)) return;
+  const target =
+    (['model', 'analysis'] as const).find((key) => sections[key].some(([slug]) => slug === id)) ??
+    (['ablation', 'model-stage'].includes(id)
+      ? 'model'
+      : ['information', 'example-keys', 'key-rates'].includes(id)
+        ? 'analysis'
+        : id === 'explore'
+          ? 'home'
+          : null);
+  if (target && page !== target) location.replace(pageLink(page, target) + location.hash);
+}
+followLegacyLink();
+window.addEventListener('hashchange', followLegacyLink);
 const all = <T extends Element = HTMLElement>(q: string) => [...document.querySelectorAll<T>(q)];
 const cover = document.querySelector<HTMLElement>('.cover')!;
 const note = document.querySelector<HTMLElement>('.strand-note')!;
-const header = document.querySelector('header')!;
-const bar = document.querySelector<HTMLElement>('#progress')!;
+const header = document.querySelector<HTMLElement>('.site-nav')!;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const layers = all('.field canvas').reverse();
 const strands = all<HTMLButtonElement>('.factors button');
+const chinese = () => document.documentElement.lang === 'zh-CN';
+const questionsZh = ['哪根手指在动？', '这是第几次敲击？', '执行的是哪个序列？'];
 const questions = ['Which finger moved?', 'Where did the press fall?', 'Which sequence was played?'];
 function isolate(n: number) {
   strands.forEach((button, i) => {
     button.setAttribute('aria-pressed', String(i === n));
     layers[i].classList.toggle('subdued', n !== -1 && i !== n);
   });
-  note.textContent = questions[n] || '';
+  if (note) note.textContent = (chinese() ? questionsZh : questions)[n] || '';
 }
-strands.forEach((button, i) =>
+let pinned = -1;
+strands.forEach((button, i) => {
+  button.addEventListener('pointerenter', (e) => {
+    if (e.pointerType === 'mouse') isolate(i);
+  });
+  button.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'mouse') isolate(pinned);
+  });
   button.addEventListener('click', () => {
-    isolate(button.getAttribute('aria-pressed') === 'true' ? -1 : i);
-  }),
-);
-cover.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') isolate(-1);
+    pinned = pinned === i ? -1 : i;
+    isolate(pinned);
+  });
 });
-cover.addEventListener('pointermove', (e) => {
+cover?.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    pinned = -1;
+    isolate(-1);
+  }
+});
+cover?.addEventListener('pointermove', (e) => {
   if (motion.matches || e.pointerType !== 'mouse') return;
   cover.style.setProperty('--dx', (e.clientX / innerWidth - 0.5) * 32 + 'px');
   cover.style.setProperty('--dy', (e.clientY / innerHeight - 0.5) * 24 + 'px');
 });
 
-const topLinks = all<HTMLAnchorElement>('.site-nav a[href^="#"]');
-const sideLinks = all<HTMLAnchorElement>('.chapters a[href^="#"]');
+const sideLinks = all<HTMLAnchorElement>('.chapters a[href^="#"]:not(.subchapter)');
 const menu = document.querySelector<HTMLButtonElement>('.menu-toggle')!;
 const side = document.querySelector<HTMLElement>('.publication-body aside')!;
 const previous = document.querySelector<HTMLAnchorElement>('.prev-section')!;
@@ -40,80 +72,94 @@ function openMenu(open: boolean) {
   menu.setAttribute('aria-expanded', String(open));
   if (open) sideLinks.find((a) => a.hasAttribute('aria-current'))?.focus({ preventScroll: true });
 }
-menu.addEventListener('click', () => openMenu(!side.classList.contains('expanded')));
-document.addEventListener('pointerdown', (e) => {
-  if (!side.contains(e.target as Node)) openMenu(false);
-});
-side.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    openMenu(false);
-    menu.focus();
-  }
-});
-side.addEventListener('focusout', (e) => {
-  if (e.relatedTarget && !side.contains(e.relatedTarget as Node)) openMenu(false);
-});
-side.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => openMenu(false)));
+if (side) {
+  menu.addEventListener('click', () => openMenu(!side.classList.contains('expanded')));
+  document.addEventListener('pointerdown', (e) => {
+    if (!side.contains(e.target as Node)) openMenu(false);
+  });
+  side.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      openMenu(false);
+      menu.focus();
+    }
+  });
+  side.addEventListener('focusout', (e) => {
+    if (e.relatedTarget && !side.contains(e.relatedTarget as Node)) openMenu(false);
+  });
+  side.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => openMenu(false)));
+}
 function locationLabel(link: HTMLAnchorElement) {
   const index = sideLinks.indexOf(link);
   menu.querySelector('span')!.textContent = link.textContent;
   indicator.textContent = index + 1 + ' / ' + sideLinks.length;
-  previous.href = sideLinks[index - 1]?.hash || '#explore';
+  previous.href = sideLinks[index - 1]?.hash || '#home';
   next.href = sideLinks[index + 1]?.hash || '#home';
-  next.setAttribute('aria-label', index === sideLinks.length - 1 ? 'Return to top' : 'Next section');
+  const last = index === sideLinks.length - 1;
+  next.setAttribute(
+    'aria-label',
+    chinese() ? (last ? '返回顶部' : '下一节') : last ? 'Return to top' : 'Next section',
+  );
 }
-const trace = document.querySelector<HTMLElement>('#explore')!;
+const chapters = all('#explore, .chapter');
+const offsets = new Map<string, number>();
+let dirty = true;
+let height = 0,
+  headerHeight = 0,
+  coverHeight = 0;
 let pending = false;
 let ready = false;
+let reveals: ReturnType<typeof sectionReveals> | undefined;
 function update() {
   pending = false;
-  const fraction = Math.min(
-    1,
-    Math.max(0, scrollY / (document.documentElement.scrollHeight - innerHeight || 1)),
-  );
-  bar.style.transform = 'scaleX(' + fraction + ')';
-  const line = header.offsetHeight + (innerWidth <= 1000 ? 75 : 46);
-  for (const links of [topLinks, sideLinks]) {
-    if (links === sideLinks && !ready) continue;
-    const active =
-      fraction > 0.999
-        ? links.at(-1)
-        : links
-            .filter(
-              (link) =>
-                (document.getElementById(link.hash.slice(1))?.getBoundingClientRect().top ?? Infinity) <
-                line,
-            )
-            .at(-1);
-    links.forEach((link) => {
-      if (link === active) {
-        if (!link.hasAttribute('aria-current')) {
-          link.setAttribute('aria-current', 'location');
-          if (links === sideLinks) locationLabel(link);
-        }
-      } else link.removeAttribute('aria-current');
-    });
+  // Measure chapter boundaries only after a layout change, before any writes.
+  const y = scrollY;
+  if (dirty) {
+    dirty = false;
+    height = document.documentElement.scrollHeight;
+    headerHeight = header.offsetHeight;
+    coverHeight = cover?.offsetHeight ?? 0;
+    reveals?.measure(y);
+    for (const chapter of chapters) offsets.set('#' + chapter.id, chapter.getBoundingClientRect().top + y);
   }
-  if (scrollY < innerHeight * 2)
-    cover.style.setProperty(
-      '--separation',
-      String(motion.matches ? 0 : Math.min(1, scrollY / cover.offsetHeight)),
-    );
-  if (!ready) return;
-  const distance = trace.offsetHeight - trace.firstElementChild!.clientHeight;
-  const t = (header.offsetHeight - trace.getBoundingClientRect().top) / distance;
-  const amount = motion.matches || distance <= 1 ? 1 : Math.max(0.1, Math.min(1, t + 0.1));
-  trace.style.setProperty('--lit', String(0.64 + 0.36 * amount));
-  trace.style.setProperty('--curtain', (1 - amount) * 100 + '%');
+  const viewport = innerHeight;
+  reveals?.update(y + viewport, viewport, height, motion.matches);
+  const line = y + headerHeight + (innerWidth <= 1000 ? 75 : 46);
+  if (ready && sideLinks.length) {
+    const active = sideLinks.findLast((link) => offsets.get(link.hash)! <= line) ?? sideLinks[0];
+    for (const link of sideLinks) {
+      if (link !== active) link.removeAttribute('aria-current');
+      else if (!link.hasAttribute('aria-current')) {
+        link.setAttribute('aria-current', 'location');
+        locationLabel(link);
+      }
+    }
+  }
+  if (!cover) return;
+  if (y < innerHeight * 2)
+    cover.style.setProperty('--separation', String(motion.matches ? 0 : Math.min(1, y / coverHeight)));
 }
 function schedule() {
   if (!pending) requestAnimationFrame(update);
   pending = true;
 }
 window.addEventListener('scroll', schedule, { passive: true });
-window.addEventListener('resize', schedule);
+function measure() {
+  dirty = true;
+  schedule();
+}
+window.addEventListener('resize', measure);
+window.addEventListener('hila:language', () => {
+  isolate(pinned);
+  requestAnimationFrame(() => {
+    const current = sideLinks.find((link) => link.hasAttribute('aria-current'));
+    if (current) locationLabel(current);
+    measure();
+  });
+});
+window.addEventListener('hashchange', schedule);
 motion.addEventListener('change', schedule);
-new ResizeObserver(schedule).observe(document.body);
+const observer = new ResizeObserver(measure);
+for (const node of [document.body, cover, header, ...chapters]) if (node) observer.observe(node);
 update();
 // Re-align a direct chapter link once after the plots and fonts take their
 // final dimensions. Never pull the reader back after a manual interaction.
@@ -130,7 +176,8 @@ window.addEventListener(
   'hila:interactive',
   () => {
     ready = true;
-    schedule();
+    reveals = sectionReveals();
+    measure();
     document.fonts.ready.then(() =>
       requestAnimationFrame(() => {
         if (initialHash && firstVisit && !interaction.signal.aborted && initialHash === location.hash) {
@@ -139,13 +186,6 @@ window.addEventListener(
         interaction.abort();
       }),
     );
-    const owner = location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i);
-    const project = location.pathname.split('/')[1];
-    if (owner && /^[a-z0-9_-][a-z0-9_.-]*$/i.test(project) && !/\.html$/i.test(project)) {
-      for (const a of all<HTMLAnchorElement>('#code-link, #repository-link')) {
-        a.href = 'https://github.com/' + owner[1] + '/' + project;
-      }
-    }
   },
   { once: true },
 );
